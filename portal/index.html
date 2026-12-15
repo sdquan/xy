@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>贸易自助门户 · 农产品大宗贸易</title>
+<style>
+  /* ============ token（与提货 / 收货 / 合同原型同源） ============ */
+  :root {
+    --paper: #F2F4F6; --plate: #FFFFFF;
+    --ink: #262626; --ink-2: #595959; --ink-3: #8C8C8C;
+    --line: #E8EAED; --line-strong: #D9DCE1;
+    --red: #D80C1E; --red-deep: #B00A18; --red-soft: #FBECEB;
+    --gold: #8C6E4A; --gold-soft: #F4EFE7;
+    --brick: #8C3A30; --blue: #3F5B75; --blue-soft: #EDF1F5;
+    --teal: #3B6D11;
+    --side: #FFFFFF;          /* 左侧菜单底色 */
+    --side-2: #F0F1F4;         /* 侧栏悬停底 */
+    --num: Bahnschrift, "Segoe UI", "Microsoft YaHei", sans-serif;
+    --doc: "Noto Serif SC", "SimSun", "Songti SC", serif;
+    --body: "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { font-family: var(--body); color: var(--ink); background: var(--paper); font-size: 14px; line-height: 1.65; -webkit-text-size-adjust: 100%; }
+  .num { font-family: var(--num); font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+  :focus-visible { outline: 2px solid var(--red); outline-offset: 2px; border-radius: 2px; }
+  button { font-family: var(--body); cursor: pointer; }
+  a { color: inherit; }
+
+  /* ============ 框架布局 ============ */
+  .app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  .topbar {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 18px;
+    padding: 0 22px 0 18px; height: 52px; color: var(--ink);
+    background: var(--plate); border-bottom: 1px solid var(--line);
+    position: relative; z-index: 30;
+  }
+  /* 品牌区：位于顶栏左侧（与下方侧栏对齐） */
+  .brand { display: flex; align-items: center; gap: 10px; flex: 0 0 190px; }
+  .brand .mark {
+    width: 30px; height: 30px; border-radius: 3px; background: var(--red);
+    border: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--doc); font-weight: 700; font-size: 15px; color: #FFF;
+  }
+  .brand b { font-family: var(--doc); font-size: 16px; font-weight: 700; letter-spacing: .1em; color: var(--ink); }
+  .brand span { font-size: 11px; color: var(--ink-3); display: block; letter-spacing: .04em; margin-top: -2px; }
+  .topbar .date { margin-left: auto; font-size: 12.5px; color: var(--ink-3); }
+  .topbar .user {
+    display: flex; align-items: center; gap: 9px; font-size: 13px;
+    padding-left: 18px; border-left: 1px solid var(--line);
+  }
+  .topbar .user .ava {
+    width: 30px; height: 30px; border-radius: 50%; background: var(--gold); color: #FFF;
+    display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600;
+  }
+
+  .main { flex: 1 1 auto; display: flex; min-height: 0; }
+  /* 左侧菜单：白底深字，选中项红色（参考涉众样式） */
+  .side {
+    flex: 0 0 208px; background: #FFF; color: #3A4148;
+    border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; padding: 0 0 18px; overflow-y: auto;
+  }
+  .nav-group { font-size: 11px; letter-spacing: .22em; color: #9AA1A8; padding: 16px 20px 8px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    padding: 11px 20px; font-size: 13.5px; text-align: left; letter-spacing: .04em;
+    background: none; border: 0; color: #3A4148; border-left: 3px solid transparent;
+    transition: background .12s, color .12s;
+  }
+  .nav-item i { font-style: normal; width: 18px; display: flex; align-items: center; justify-content: center; color: #7C848C; }
+  .nav-item i svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .nav-item:hover { background: #F5F6F8; color: var(--red); }
+  .nav-item:hover i { color: var(--red); }
+  .nav-item.on { background: var(--red-soft); color: var(--red); font-weight: 600; border-left-color: var(--red); }
+  .nav-item.on i { color: var(--red); }
+  .nav-item .cnt {
+    margin-left: auto; min-width: 18px; padding: 0 5px; height: 18px; border-radius: 9px;
+    background: var(--red); color: #FFF; font-size: 11px; line-height: 18px; text-align: center; font-family: var(--num);
+  }
+  .side .foot { margin-top: auto; padding: 14px 20px 0; font-size: 11px; color: #A6ADB4; line-height: 1.8; }
+
+  /* ============ 左侧菜单收缩 ============ */
+  .side { transition: flex-basis .18s ease; }
+  .side-head { display: flex; justify-content: flex-end; padding: 10px 14px 4px; }
+  .side-toggle {
+    width: 24px; height: 24px; border-radius: 3px; border: 1px solid transparent; background: none;
+    color: #8A9099; display: flex; align-items: center; justify-content: center; transition: background .12s, color .12s;
+  }
+  .side-toggle svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .18s ease; }
+  .side-toggle:hover { background: #F0F1F4; color: var(--red); }
+  .nav-item { position: relative; }
+  .side.collapsed { flex-basis: 56px; }
+  .side.collapsed .side-head { justify-content: center; padding-left: 0; padding-right: 0; }
+  .side.collapsed .side-toggle svg { transform: rotate(180deg); }
+  .side.collapsed .nav-group, .side.collapsed .nav-item span, .side.collapsed .foot { display: none; }
+  .side.collapsed .nav-item { justify-content: center; padding: 11px 0; margin: 1px 10px; border-left-width: 0; border-radius: 4px; }
+  .side.collapsed .nav-item.on { border-left-width: 0; background: rgba(216,12,30,.28); }
+  .side.collapsed .nav-item .cnt {
+    display: block; position: absolute; top: 3px; right: 5px; min-width: 14px; height: 14px;
+    padding: 0 3px; font-size: 9.5px; line-height: 14px; border-radius: 7px;
+  }
+
+  /* ===== 左侧菜单仅隐藏「我的工作台」这一项（2026-11-20：进来直接用提货单管理）=====
+     恢复方法：删除下面这一条 display:none 规则即可，菜单项结构与事件均保留 */
+  .side .nav-item[data-page="home"] { display: none; }
+  /* ===== /我的工作台菜单项隐藏 ===== */
+
+  .view { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+
+  /* ============ 多页签 ============ */
+  .tabs {
+    flex: 0 0 auto; display: flex; align-items: flex-end; gap: 3px;
+    padding: 7px 16px 0; background: #EFF1F4; border-bottom: 1px solid var(--line);
+    overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    display: inline-flex; align-items: center; gap: 9px; flex: 0 0 auto;
+    padding: 7px 13px 6px; font-size: 13px; color: var(--ink-2); letter-spacing: .02em;
+    background: transparent; border: 1px solid transparent; border-bottom: 0;
+    border-radius: 3px 3px 0 0; position: relative; top: 1px; transition: background .12s, color .12s;
+  }
+  .tab:hover { background: rgba(255,255,255,.6); color: var(--ink); }
+  .tab.on { background: var(--plate); color: var(--red-deep); font-weight: 600; border-color: var(--line); }
+  .tab .x {
+    width: 15px; height: 15px; border-radius: 2px; border: 0; background: none;
+    color: var(--ink-3); font-size: 13px; line-height: 1; display: flex; align-items: center; justify-content: center;
+  }
+  .tab .x:hover { background: var(--red-soft); color: var(--red); }
+  .tab .dot-badge { min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: var(--red); color: #FFF; font-size: 10.5px; line-height: 15px; text-align: center; font-family: var(--num); }
+
+  .page { flex: 1 1 auto; min-height: 0; display: none; }
+  .page.show { display: block; overflow-y: auto; }
+  iframe.page-frame { width: 100%; height: 100%; border: 0; display: block; }
+
+  /* ============ 工作台（参考农产门户版式） ============ */
+  .wt { padding: 20px 24px 60px; max-width: 1360px; }
+  .wb-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; align-items: start; }
+  .wcol { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .wcard { background: var(--plate); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .wcard-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px 0; }
+  .wcard-h h3 { font-size: 15px; font-weight: 700; letter-spacing: .02em; display: flex; align-items: center; gap: 8px; }
+  .wcard-h h3::before { content: ""; width: 4px; height: 14px; border-radius: 2px; background: var(--red); }
+  .wcard-h .more { font-size: 12px; color: var(--ink-3); background: none; border: 0; padding: 0; }
+  .wcard-h .more:hover { color: var(--red); }
+
+  /* 欢迎待办卡 */
+  .welcome { padding: 18px 18px 16px; }
+  .welcome-top { display: flex; align-items: center; gap: 14px; padding-bottom: 14px; }
+  .welcome .ava-lg {
+    width: 52px; height: 52px; border-radius: 50%; flex: 0 0 auto;
+    background: var(--red-soft); color: var(--red-deep);
+    display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 700;
+  }
+  .welcome .w-name { font-size: 16px; font-weight: 700; }
+  .welcome .w-sub { font-size: 12.5px; color: var(--ink-3); margin-top: 2px; }
+  .welcome .w-sub b { color: var(--red-deep); font-size: 16px; font-family: var(--num); margin: 0 2px; }
+  .entries { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .entry {
+    border: 1px solid var(--line); border-radius: 6px; background: #FFF;
+    padding: 12px 6px 10px; text-align: center; transition: border-color .12s, box-shadow .12s;
+  }
+  .entry:hover { border-color: var(--red); box-shadow: 0 2px 10px rgba(216,12,30,.09); }
+  .entry .e-ico {
+    width: 38px; height: 38px; margin: 0 auto 7px; border-radius: 10px;
+    background: var(--red-soft); color: var(--red);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .entry .e-ico svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .entry .e-name { font-size: 12.5px; font-weight: 600; }
+  .entry .e-cnt { font-size: 12px; color: var(--ink-3); margin-top: 1px; }
+  .entry .e-cnt b { color: var(--red-deep); font-family: var(--num); font-size: 14px; margin-right: 2px; }
+  .entry .e-sub { font-size: 11px; color: var(--ink-3); }
+
+  /* 数据看板 */
+  .dash {
+    background: linear-gradient(135deg, #FFF7F6 0%, #FDEDEB 55%, #FADCDE 100%);
+    border: 1px solid #F6D9D8; border-radius: 6px;
+    padding: 18px 18px 16px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+  }
+  .dash .d-item { padding-left: 16px; border-left: 2px solid rgba(216,12,30,.22); }
+  .dash .d-item:first-child { border-left: 0; padding-left: 0; }
+  .dash .d-val { font-family: var(--num); font-size: 25px; font-weight: 700; color: var(--red-deep); line-height: 1.2; }
+  .dash .d-val small { font-size: 12px; font-weight: 400; color: var(--ink-2); margin-left: 3px; }
+  .dash .d-label { font-size: 12px; color: var(--ink-2); margin-top: 3px; }
+
+  /* 列表小表：对齐现有门户（自助贸易门户）列表风格 —— 浅灰表头、实线网格、紧凑行高、状态文字 */
+  .mini-wrap { padding: 10px 0 0; }
+  table.mini {
+    width: 100%; border-collapse: collapse; table-layout: fixed;
+    font-size: 12.5px; color: #3A4148; border: 1px solid #DFE3E8;
+  }
+  table.mini th {
+    height: 36px; padding: 0 10px; background: #F5F7FA;
+    font-size: 12px; font-weight: 600; color: #4A4E57; text-align: left;
+    white-space: nowrap; letter-spacing: .02em;
+    border-top: 1px solid #DFE3E8; border-bottom: 1px solid #DFE3E8;
+    border-right: 1px solid #DFE3E8;
+  }
+  table.mini td {
+    height: 34px; padding: 0 10px; vertical-align: middle;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    border-bottom: 1px solid #DFE3E8; border-right: 1px solid #DFE3E8;
+  }
+  table.mini th:last-child, table.mini td:last-child { border-right: 0; padding-right: 10px; }
+  table.mini th:first-child, table.mini td:first-child { padding-left: 14px; }
+  table.mini tbody tr:hover td { background: #F7F9FC; }
+  table.mini th.idx, table.mini td.idx { text-align: center; color: #909399; font-family: var(--num); padding-left: 0; padding-right: 0; }
+  table.mini td.ell { max-width: none; }
+  /* 操作列：文字链接（与现有系统表格一致） */
+  .lnk {
+    background: none; border: 0; padding: 0; margin-right: 10px;
+    font-size: 12.5px; color: var(--red); white-space: nowrap;
+  }
+  .lnk:last-child { margin-right: 0; }
+  .lnk:hover { color: var(--red-deep); text-decoration: underline; }
+  .lnk.mute { color: #B4B8BF; cursor: default; text-decoration: none; }
+  /* 状态：彩色文字，无底色块 */
+  .stx { font-size: 12.5px; white-space: nowrap; }
+  .stx.warn { color: #D9891F; }      /* 变更审批中 / 部分出仓（进行态） */
+  .stx.red { color: #E0504A; }       /* 待我确认 */
+  .stx.gray { color: #909399; }      /* 草拟 / 未出仓 */
+  .stx.green { color: #57A33A; }     /* 生效 / 已出仓 / 已完结 / 已确认 */
+  .stx.brick { color: #B05A4C; }     /* 象屿驳回 / 退回象屿 */
+
+  /* 分页（紧凑直角，与现有系统分页条一致） */
+  .pager { display: flex; align-items: center; gap: 5px; padding: 10px 14px 12px; font-size: 12px; color: #909399; flex-wrap: wrap; }
+  .pager .total { margin-right: 4px; }
+  .pager .pg {
+    min-width: 24px; height: 24px; padding: 0 5px;
+    border: 1px solid #DCDFE6; background: var(--plate); border-radius: 2px;
+    color: #606266; font-size: 12px; font-family: var(--num);
+  }
+  .pager .pg.on { background: var(--red); border-color: var(--red); color: #FFF; }
+  .pager .pg:hover:not(.on) { border-color: var(--red); color: var(--red); }
+  .pager .pg:disabled { color: #C0C4CC; border-color: #DFE3E8; cursor: default; }
+  .pager .psize {
+    margin-left: auto; font-size: 12px; color: #606266;
+    border: 1px solid #DCDFE6; border-radius: 2px; padding: 2px 5px; background: var(--plate);
+  }
+
+  /* 我的资产 */
+  .assets { padding: 4px 0 8px; }
+  .asset { display: flex; align-items: center; gap: 12px; padding: 11px 18px; border-bottom: 1px dashed var(--line); }
+  .asset:last-child { border-bottom: 0; }
+  .asset .a-ico {
+    width: 34px; height: 34px; border-radius: 8px; flex: 0 0 auto;
+    background: var(--red-soft); color: var(--red);
+    display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px;
+  }
+  .asset .a-main { flex: 1 1 auto; min-width: 0; }
+  .asset .a-val { font-family: var(--num); font-size: 17px; font-weight: 700; color: var(--red-deep); }
+  .asset .a-val small { font-size: 11px; color: var(--ink-3); font-weight: 400; margin-left: 8px; font-family: var(--body); }
+  .asset .a-line { display: flex; align-items: baseline; gap: 6px; font-size: 12px; color: var(--ink-2); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .asset .a-line .a-tag { flex: 0 0 auto; font-size: 11px; color: var(--ink-3); }
+
+  /* 系统通知 */
+  .notices { padding: 4px 0 8px; }
+  .notice { display: flex; gap: 12px; align-items: flex-start; padding: 10px 18px; border-bottom: 1px dashed var(--line); }
+  .notice:last-child { border-bottom: 0; }
+  .notice .n-main { flex: 1 1 auto; min-width: 0; }
+  .notice .n-title { font-size: 13px; font-weight: 600; }
+  .notice.unread .n-title::after {
+    content: "未读"; display: inline-block; margin-left: 6px; padding: 0 5px; height: 15px;
+    border-radius: 8px; background: var(--red); color: #FFF; font-size: 10px; line-height: 15px; font-weight: 400; vertical-align: 1px;
+  }
+  .notice .n-sub { font-size: 12px; color: var(--ink-3); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .notice .n-date { flex: 0 0 auto; font-size: 11.5px; color: var(--ink-3); font-family: var(--num); padding-top: 2px; }
+  .notice .n-go {
+    flex: 0 0 auto; font-size: 12px; padding: 3px 13px; border-radius: 3px;
+    border: 1px solid var(--red); background: var(--plate); color: var(--red);
+  }
+  .notice .n-go:hover { background: var(--red); color: #FFF; }
+  .wcard.flash { animation: cardFlash 1.2s ease; }
+  @keyframes cardFlash { 0%, 60% { border-color: var(--red); box-shadow: 0 0 0 3px rgba(216,12,30,.12); } 100% { border-color: var(--line); box-shadow: none; } }
+
+  .wt-foot { margin-top: 16px; font-size: 11.5px; color: var(--ink-3); }
+
+  @media (max-width: 980px) {
+    .side { flex-basis: 64px; }
+    .side .nav-item span, .side .nav-group, .side .foot { display: none; }
+    .wb-grid { grid-template-columns: 1fr; }
+    .entries { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- 顶栏：品牌区 + 日期 / 用户 -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="mark">象</span>
+      <div><b>贸易自助门户</b><span>农产品大宗贸易 · 客户自助服务</span></div>
+    </div>
+    <span class="date num" id="todayStr"></span>
+    <div class="user">
+      <span class="ava">海</span>
+      <div><b style="font-weight:600">厦门海嘉粮油</b><span style="display:block;font-size:11px;color:var(--ink-3)">采购业务 · 张海嘉</span></div>
+    </div>
+  </header>
+
+  <div class="main">
+    <!-- 左侧菜单 -->
+    <nav class="side" aria-label="门户菜单">
+      <div class="side-head">
+        <button class="side-toggle" id="sideToggle" type="button" title="收起菜单" aria-label="收起/展开菜单">
+          <svg viewBox="0 0 16 16"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg>
+        </button>
+      </div>
+      <button class="nav-item on" data-page="home" type="button">
+        <i><svg viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg></i>
+        <span>我的工作台</span>
+      </button>
+
+      <div class="nav-group">提货管理</div>
+      <button class="nav-item" data-page="pickup" type="button">
+        <i><svg viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h8"/></svg></i>
+        <span>提货单管理</span>
+      </button>
+      <!-- 菜单项暂隐（下次需要时取消注释即可恢复）：我的合同
+      <button class="nav-item" data-page="contract" type="button">
+        <i><svg viewBox="0 0 16 16"><path d="M4 2h5l3 3v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M9 2v3h3M5.5 8.5h5M5.5 11h3"/></svg></i>
+        <span>我的合同</span>
+      </button>
+      -->
+      <button class="nav-item" data-page="receipt" type="button">
+        <i><svg viewBox="0 0 16 16"><path d="M8 1.8 2.5 4v4.2c0 3 2.3 5.2 5.5 6 3.2-.8 5.5-3 5.5-6V4L8 1.8z"/><path d="M5.8 8.1 7.3 9.6l3-3.2"/></svg></i>
+        <span>收货确认</span><b class="cnt">1</b>
+      </button>
+      <!-- 菜单项暂隐（下次需要时取消注释即可恢复）：我的提货委托2
+      <button class="nav-item" data-page="pickup2" type="button">
+        <i><svg viewBox="0 0 16 16"><path d="M2 4h12M2 8h7"/><path d="M11.5 9.5v4M9.5 11.5h4"/></svg></i>
+        <span>我的提货委托2</span>
+      </button>
+      -->
+
+      <div class="foot">门户原型 · 演示数据<br>象屿农产 × 客户自助</div>
+    </nav>
+
+    <!-- 内容区 -->
+    <div class="view">
+
+      <!-- 多页签栏 -->
+      <div class="tabs" id="tabs" role="tablist" aria-label="已打开页面"></div>
+
+
+      <!-- 工作台 -->
+      <div class="page show" id="page-home">
+        <div class="wt">
+          <div class="wb-grid">
+
+            <!-- 左列：欢迎待办 + 提货单 + 收货确认 -->
+            <div class="wcol">
+              <section class="wcard">
+                <div class="welcome">
+                  <div class="welcome-top">
+                    <span class="ava-lg">海</span>
+                    <div>
+                      <div class="w-name">厦门海嘉粮油 · 张海嘉</div>
+                      <div class="w-sub">我的待办事项共 <b>6</b> 条</div>
+                    </div>
+                  </div>
+                  <div class="entries">
+                    <button class="entry" data-page="pickup" type="button">
+                      <span class="e-ico"><svg viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h8"/></svg></span>
+                      <div class="e-name">提货委托</div>
+                      <div class="e-cnt"><b>3</b>条</div>
+                      <div class="e-sub">待处理</div>
+                    </button>
+                    <button class="entry" data-page="receipt" type="button">
+                      <span class="e-ico"><svg viewBox="0 0 16 16"><path d="M8 1.8 2.5 4v4.2c0 3 2.3 5.2 5.5 6 3.2-.8 5.5-3 5.5-6V4L8 1.8z"/><path d="M5.8 8.1 7.3 9.6l3-3.2"/></svg></span>
+                      <div class="e-name">收货确认</div>
+                      <div class="e-cnt"><b>1</b>条</div>
+                      <div class="e-sub">待我确认</div>
+                    </button>
+                    <button class="entry" data-page="contract" type="button">
+                      <span class="e-ico"><svg viewBox="0 0 16 16"><path d="M4 2h5l3 3v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M9 2v3h3M5.5 8.5h5M5.5 11h3"/></svg></span>
+                      <div class="e-name">我的合同</div>
+                      <div class="e-cnt"><b>4</b>份</div>
+                      <div class="e-sub">履约中</div>
+                    </button>
+                    <button class="entry" data-goto="noticeCard" type="button">
+                      <span class="e-ico"><svg viewBox="0 0 16 16"><path d="M3 6.5V11a1 1 0 0 0 1 1h1.5l3 2.5v-11l-3 2.5H4a1 1 0 0 0-1 1z"/><path d="M11.5 6a3.2 3.2 0 0 1 0 4"/></svg></span>
+                      <div class="e-name">待阅通知</div>
+                      <div class="e-cnt"><b>2</b>条</div>
+                      <div class="e-sub">未读</div>
+                    </button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="wcard">
+                <div class="wcard-h"><h3>提货单</h3><button class="more" data-page="pickup" type="button">全部提货单 →</button></div>
+                <div class="mini-wrap">
+                  <table class="mini">
+                    <colgroup>
+                      <col style="width:6%"><col style="width:15%"><col style="width:31%"><col style="width:17.5%">
+                      <col style="width:9.5%"><col style="width:12%"><col style="width:9%">
+                    </colgroup>
+                    <thead><tr><th class="idx">序号</th><th>时间</th><th>客商名称</th><th>单号</th><th>出库情况</th><th>状态</th><th>操作</th></tr></thead>
+                    <tbody>
+                      <tr><td class="idx">1</td><td class="num">2026-11-09</td><td class="ell">厦门象屿农产有限公司</td><td class="num">WT2610-0034</td><td>未出库</td><td><span class="stx gray">生效</span></td><td><button class="lnk" data-page="pickup" type="button">明细</button></td></tr>
+                      <tr><td class="idx">2</td><td class="num">2026-11-08</td><td class="ell">厦门象屿农产有限公司</td><td class="num">WT2610-0031</td><td>出库中</td><td><span class="stx gray">生效</span></td><td><button class="lnk" data-page="pickup" type="button">明细</button></td></tr>
+                      <tr><td class="idx">3</td><td class="num">2026-11-07</td><td class="ell">黑龙江象屿农业物产有限公司</td><td class="num">WT2610-0028</td><td>已出库</td><td><span class="stx green">生效</span></td><td><button class="lnk" data-page="pickup" type="button">明细</button></td></tr>
+                      <tr><td class="idx">4</td><td class="num">2026-11-06</td><td class="ell">厦门象屿农产有限公司</td><td class="num">WT2610-0026</td><td>未出库</td><td><span class="stx warn">变更审批中</span></td><td><button class="lnk" data-page="pickup" type="button">明细</button></td></tr>
+                      <tr><td class="idx">5</td><td class="num">2026-11-04</td><td class="ell">江苏金湖粮油有限公司</td><td class="num">WT2610-0020</td><td>已出库</td><td><span class="stx green">已完结</span></td><td><button class="lnk" data-page="pickup" type="button">明细</button></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="pager">
+                  <span class="total">共 26 条</span>
+                  <button class="pg" type="button" disabled>‹</button>
+                  <button class="pg on" type="button">1</button><button class="pg" type="button">2</button><button class="pg" type="button">3</button>
+                  <select class="psize" aria-label="每页条数"><option>10条/页</option><option>20条/页</option><option>50条/页</option></select>
+                </div>
+              </section>
+
+              <section class="wcard">
+                <div class="wcard-h"><h3>收货确认</h3><button class="more" data-page="receipt" type="button">全部确认单 →</button></div>
+                <div class="mini-wrap">
+                  <table class="mini">
+                    <colgroup>
+                      <col style="width:6%"><col style="width:15%"><col style="width:38%"><col style="width:17.5%">
+                      <col style="width:14.5%"><col style="width:9%">
+                    </colgroup>
+                    <thead><tr><th class="idx">序号</th><th>时间</th><th>客商名称</th><th>单号</th><th>状态</th><th>操作</th></tr></thead>
+                    <tbody>
+                      <tr><td class="idx">1</td><td class="num">2026-11-08</td><td class="ell">厦门象屿农产有限公司</td><td class="num">SHR2610-0107</td><td><span class="stx red">待我确认</span></td><td><button class="lnk" data-page="receipt" type="button">详情</button></td></tr>
+                      <tr><td class="idx">2</td><td class="num">2026-11-05</td><td class="ell">厦门象屿农产有限公司</td><td class="num">SHR2610-0095</td><td><span class="stx brick">象屿驳回</span></td><td><button class="lnk" data-page="receipt" type="button">详情</button></td></tr>
+                      <tr><td class="idx">3</td><td class="num">2026-11-03</td><td class="ell">黑龙江象屿农业物产有限公司</td><td class="num">SHR2610-0091</td><td><span class="stx brick">退回象屿</span></td><td><button class="lnk" data-page="receipt" type="button">详情</button></td></tr>
+                      <tr><td class="idx">4</td><td class="num">2026-10-31</td><td class="ell">厦门象屿农产有限公司</td><td class="num">SHR2610-0088</td><td><span class="stx green">已确认</span></td><td><button class="lnk" data-page="receipt" type="button">详情</button></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="pager">
+                  <span class="total">共 12 条</span>
+                  <button class="pg" type="button" disabled>‹</button>
+                  <button class="pg on" type="button">1</button><button class="pg" type="button">2</button>
+                  <select class="psize" aria-label="每页条数"><option>10条/页</option><option>20条/页</option><option>50条/页</option></select>
+                </div>
+              </section>
+            </div>
+
+            <!-- 右列：数据看板 + 我的资产 + 系统通知 -->
+            <div class="wcol">
+              <section class="dash" aria-label="数据看板">
+                <div class="d-item">
+                  <div class="d-val num">41,149.26<small>万元</small></div>
+                  <div class="d-label">总成交</div>
+                </div>
+                <div class="d-item">
+                  <div class="d-val num">6.62<small>万吨</small></div>
+                  <div class="d-label">总成交量</div>
+                </div>
+                <div class="d-item">
+                  <div class="d-val num">4,720<small>吨</small></div>
+                  <div class="d-label">可提货数量（余量）</div>
+                </div>
+              </section>
+
+              <section class="wcard">
+                <div class="wcard-h"><h3>我的资产</h3><button class="more" type="button" title="原型演示，入口预留">资金账户 →</button></div>
+                <div class="assets">
+                  <div class="asset">
+                    <span class="a-ico">¥</span>
+                    <div class="a-main">
+                      <div class="a-val">2,258,629.67<small>可用余额 · 货款账户</small></div>
+                      <div class="a-line"><span class="a-tag">供货方</span>厦门象屿农产有限公司</div>
+                      <div class="a-line"><span class="a-tag">采购方</span>厦门海嘉粮油食品集团有限公司</div>
+                    </div>
+                  </div>
+                  <div class="asset">
+                    <span class="a-ico">¥</span>
+                    <div class="a-main">
+                      <div class="a-val">94,473.80<small>可用余额 · 银行承兑账户</small></div>
+                      <div class="a-line"><span class="a-tag">供货方</span>黑龙江象屿农业物产有限公司</div>
+                      <div class="a-line"><span class="a-tag">采购方</span>厦门海嘉粮油食品集团有限公司</div>
+                    </div>
+                  </div>
+                  <div class="asset">
+                    <span class="a-ico">¥</span>
+                    <div class="a-main">
+                      <div class="a-val">0.47<small>可用余额 · 保证金账户</small></div>
+                      <div class="a-line"><span class="a-tag">供货方</span>厦门象屿农产有限公司</div>
+                      <div class="a-line"><span class="a-tag">采购方</span>厦门海嘉粮油食品集团有限公司</div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="wcard" id="noticeCard">
+                <div class="wcard-h"><h3>系统通知</h3><span style="font-size:12px;color:var(--ink-3)">2 条未读</span></div>
+                <div class="notices">
+                  <div class="notice unread">
+                    <div class="n-main">
+                      <div class="n-title">【收货确认提醒】收货确认单待您确认</div>
+                      <div class="n-sub">SHR2610-0107「银河 8」轮到港，实收 2,987.4 t 玉米 25/26，请及时确认</div>
+                    </div>
+                    <span class="n-date">2026-11-08</span>
+                    <button class="n-go" data-page="receipt" type="button">查看</button>
+                  </div>
+                  <div class="notice unread">
+                    <div class="n-main">
+                      <div class="n-title">【发货通知】提货委托已生成发货单</div>
+                      <div class="n-sub">WT2610-0031 已生成 FHD261108-006，请安排车辆到港提货</div>
+                    </div>
+                    <span class="n-date">2026-11-06</span>
+                    <button class="n-go" data-page="pickup" type="button">查看</button>
+                  </div>
+                  <div class="notice">
+                    <div class="n-main">
+                      <div class="n-title">【合同提醒】新合同待签订</div>
+                      <div class="n-sub">HT2611-0002 玉米 25/26 已用印完成，请在我的合同中查阅</div>
+                    </div>
+                    <span class="n-date">2026-11-05</span>
+                    <button class="n-go" data-page="contract" type="button">查看</button>
+                  </div>
+                  <div class="notice">
+                    <div class="n-main">
+                      <div class="n-title">【系统通知】门户系统升级公告</div>
+                      <div class="n-sub">11-11 22:00-23:00 系统升级，期间门户暂停访问</div>
+                    </div>
+                    <span class="n-date">2026-11-02</span>
+                    <button class="n-go" type="button">查看</button>
+                  </div>
+                  <div class="notice">
+                    <div class="n-main">
+                      <div class="n-title">【价格公告】11 月基差公告发布</div>
+                      <div class="n-sub">玉米 / 小麦 11 月基差公告已发布，请至公告栏目查阅</div>
+                    </div>
+                    <span class="n-date">2026-10-28</span>
+                    <button class="n-go" type="button">查看</button>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+          </div>
+
+          <p class="wt-foot">原型说明：工作台为门户框架首页，版式参考农产门户（待签合同入口已调整为收货确认）；「提货单 / 收货确认」两张列表的表头、网格线、行高、状态文字与操作链接样式对齐现有自助贸易门户列表；列表数据与各原型页演示数据同口径，仅为演示。</p>
+        </div>
+      </div>
+
+      <!-- iframe 载入的三个原型页 -->
+      <div class="page" id="page-pickup"><iframe class="page-frame" id="frame-pickup" title="提货单管理" loading="lazy"></iframe></div>
+      <div class="page" id="page-pickup2"><iframe class="page-frame" id="frame-pickup2" title="我的提货委托2" loading="lazy"></iframe></div>
+      <div class="page" id="page-contract"><iframe class="page-frame" id="frame-contract" title="我的合同" loading="lazy"></iframe></div>
+      <div class="page" id="page-receipt"><iframe class="page-frame" id="frame-receipt" title="收货确认" loading="lazy"></iframe></div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+  /* 顶栏日期 */
+  (function () {
+    var d = new Date();
+    var wk = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()];
+    var s = d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日';
+    var el = document.getElementById('todayStr');
+    if (el) el.textContent = s + ' · 周' + wk;
+    el = document.getElementById('wtDate');
+    if (el) el.textContent = s + ' 星期' + wk;
+  })();
+
+  /* 菜单 / 视图切换：iframe 懒加载，首次点击才注入 src */
+  var SRC = {
+    pickup: '客户提货管理页面设计.html',
+    pickup2: '我的提货委托2页面设计.html',
+    contract: '我的合同页面设计.html',
+    receipt: '收货确认列表页设计.html'
+  };
+  var META = {
+    home:     { label: '我的工作台', closable: false },
+    pickup:   { label: '提货单管理', closable: true },
+    pickup2:  { label: '我的提货委托2', closable: true },
+    contract: { label: '我的合同',   closable: true },
+    receipt:  { label: '收货确认',   closable: true, badge: '1' }
+  };
+  var loaded = {};
+  /* 首页页签常驻不可关闭；启动默认停在提货单管理（见文件末尾 activate('pickup')） */
+  var openTabs = ['home'];
+  var current = 'home';
+
+  /* ---------- 页签渲染 ---------- */
+  function renderTabs() {
+    var box = document.getElementById('tabs');
+    box.innerHTML = openTabs.map(function (p) {
+      var m = META[p];
+      return '<button class="tab' + (p === current ? ' on' : '') + '" role="tab" data-tab="' + p + '"' +
+        ' aria-selected="' + (p === current) + '">' +
+        '<span>' + m.label + '</span>' +
+        (m.badge ? '<b class="dot-badge">' + m.badge + '</b>' : '') +
+        (m.closable ? '<span class="x" data-close-tab="' + p + '" title="关闭">×</span>' : '') +
+        '</button>';
+    }).join('');
+  }
+
+  /* ---------- 激活某个页面（必要时新开页签） ---------- */
+  function activate(page) {
+    if (openTabs.indexOf(page) < 0) openTabs.push(page);
+    current = page;
+
+    var navKey = (META[page] && META[page].nav) || page;   /* 动态页签高亮其所属菜单 */
+    document.querySelectorAll('.nav-item').forEach(function (b) {
+      b.classList.toggle('on', b.dataset.page === navKey);
+    });
+    document.querySelectorAll('.page').forEach(function (p) {
+      p.classList.toggle('show', p.id === 'page-' + page);
+    });
+    if (SRC[page] && !loaded[page]) {
+      document.getElementById('frame-' + page).src = SRC[page];
+      loaded[page] = true;
+    }
+    renderTabs();
+    var on = document.querySelector('.tab.on');
+    if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  /* ---------- 关闭页签 ---------- */
+  function closeTab(page) {
+    var i = openTabs.indexOf(page);
+    if (i < 0 || !META[page] || !META[page].closable) return;
+    openTabs.splice(i, 1);
+    if (DYN[page]) {   /* 动态页签：同时移除页面容器，重开时重建（内容重置） */
+      var el = document.getElementById('page-' + page);
+      if (el) el.remove();
+      delete META[page]; delete DYN[page];
+    }
+    if (current === page) {
+      activate(openTabs[Math.min(i, openTabs.length - 1)] || 'home');
+    } else {
+      renderTabs();
+    }
+  }
+
+  /* ---------- 动态页签：页签内新建 / 查看详情 ---------- */
+  var DYN = {};             /* key -> 1（动态创建的页签） */
+  var docRelayCount = 0;    /* 已从建单页签收到的单据数，用作委托号偏移，避免重号 */
+  function makeDynTab(key, label, nav) {
+    META[key] = { label: label, closable: true, nav: nav || 'pickup' };
+    DYN[key] = 1;
+    var page = document.createElement('div');
+    page.className = 'page'; page.id = 'page-' + key;
+    page.innerHTML = '<iframe class="page-frame" id="frame-' + key + '" title="' + label + '"></iframe>';
+    document.getElementById('page-receipt').parentNode.appendChild(page);
+    return page;
+  }
+  /* 建单页签：按来源页面路由（原版 / 引导版各一个页签）；已存在时重载 iframe，保证每次从第 1 步开始 */
+  function openCreateTabFor(srcKey) {
+    var key = srcKey + '-create';
+    var url = SRC[srcKey] + (docRelayCount ? '#new&o=' + docRelayCount : '#new');
+    if (openTabs.indexOf(key) >= 0) {   /* 复用残留页签：重载，避免停在上次的填写步骤 */
+      document.getElementById('frame-' + key).src = url;
+      activate(key);
+      return;
+    }
+    makeDynTab(key, srcKey === 'pickup2' ? '新增提货委托2' : '新增提货委托', srcKey);
+    document.getElementById('frame-' + key).src = url;
+    openTabs.push(key);
+    activate(key);
+  }
+  function openCreateTab() { openCreateTabFor('pickup'); }
+  /* 合同行发起提货：路由到引导版建单页签，iframe 载入后把合同行投喂进去（勾选该合同行、停在第一步供确认） */
+  function openCreateWithPick(pick) {
+    var key = 'pickup2-create';
+    var url = SRC['pickup2'] + (docRelayCount ? '#new&o=' + docRelayCount : '#new');
+    if (openTabs.indexOf(key) >= 0) {
+      document.getElementById('frame-' + key).src = url;
+    } else {
+      var page = makeDynTab(key, '新增提货委托', 'pickup2');
+      page.querySelector('iframe').src = url;
+      openTabs.push(key);
+    }
+    var fr = document.getElementById('frame-' + key);
+    fr.addEventListener('load', function h() {
+      fr.removeEventListener('load', h);
+      try { fr.contentWindow.postMessage({ type: 'xy-prefill-pick', pick: pick }, '*'); } catch (err) {}
+    });
+    activate(key);
+  }
+  /* 详情页签：按来源路由（原版 / 引导版）；先关旧详情，新开 iframe 载入后把单据投喂进去；edit = 进详情编辑状态（列表「变更」同页面） */
+  function openDetailTab(doc, edit, srcKey, mode) {
+    srcKey = srcKey || 'pickup';
+    var key = srcKey + '-detail';
+    if (openTabs.indexOf(key) >= 0) {
+      var old = document.getElementById('page-' + key);
+      if (old) old.remove();
+      openTabs.splice(openTabs.indexOf(key), 1);
+    }
+    var page = makeDynTab(key, '提货委托详情', srcKey);
+    var fr = page.querySelector('iframe');
+    fr.src = SRC[srcKey] + '#view';
+    fr.addEventListener('load', function h() {
+      fr.removeEventListener('load', h);
+      try { fr.contentWindow.postMessage({ type: 'xy-load-doc', doc: doc, edit: !!edit, mode: mode || '' }, '*'); } catch (err) {}
+    });
+    openTabs.push(key);
+    activate(key);
+  }
+  /* 由 message 来源反查所属页签 key */
+  function keyOfSource(w) {
+    for (var i = 0; i < openTabs.length; i++) {
+      var fr = document.getElementById('frame-' + openTabs[i]);
+      if (fr && fr.contentWindow === w) return openTabs[i];
+    }
+    return null;
+  }
+  function relayToPickup(msg) {
+    relayToTabs(msg, null);
+  }
+  /* 转发给两个列表页签 + 所有详情页签（排除 excludeKey），保证撤回/变更后各页签同步刷新 */
+  function relayToTabs(msg, excludeKey) {
+    openTabs.forEach(function (k) {
+      if (k === excludeKey) return;
+      var isList = (k === 'pickup' || k === 'pickup2');
+      var isDetail = /-detail$/.test(k);
+      if (!isList && !isDetail) return;
+      var fr = document.getElementById('frame-' + k);
+      try { fr.contentWindow.postMessage(msg, '*'); } catch (err) {}
+    });
+  }
+
+  /* 建单 / 详情页签 → 门户：开页签 / 关页签 / 单据回传（关页签 → 切回提货单管理 → 同步进列表） */
+  window.addEventListener('message', function (e) {
+    var m = e.data || {};
+    var srcKey = keyOfSource(e.source);            /* 消息来源页签（pickup / pickup2 / 建单 / 详情） */
+    var listKey = (srcKey === 'pickup2' || srcKey === 'pickup') ? srcKey : 'pickup';
+    if (m.type === 'xy-open-create') {
+      if (m.src === 'contract' && m.pick && m.pick.no) openCreateWithPick(m.pick);   /* 合同行发起提货：引导版建单并带入合同行 */
+      else openCreateTabFor(listKey);
+    } else if (m.type === 'xy-open-detail' && m.doc && m.doc.id) {
+      openDetailTab(m.doc, m.edit, listKey, m.mode);
+    } else if (m.type === 'xy-close-tab') {
+      var k = keyOfSource(e.source);
+      if (k) closeTab(k);
+    } else if (m.type === 'xy-doc-deleted' && m.id) {
+      relayToPickup({ type: 'xy-remove-doc', id: m.id });   /* 详情页签内删除：列表同步移除，页签由随后的 xy-close-tab 关闭 */
+    } else if ((m.type === 'xy-doc-created' || m.type === 'xy-update-doc') && m.doc && m.doc.id) {
+      if (m.type === 'xy-doc-created') docRelayCount++;
+      var src = keyOfSource(e.source);
+      if (src) closeTab(src);
+      /* 建单/详情来源页签回其所属列表（pickup2-create → pickup2），其余回原列表 */
+      var homeTab = (src && src.indexOf('pickup2') === 0) ? 'pickup2' : 'pickup';
+      if (openTabs.indexOf(homeTab) >= 0) activate(homeTab);
+      relayToTabs({ type: m.type === 'xy-doc-created' ? 'xy-insert-doc' : 'xy-update-doc', doc: m.doc }, null);
+    } else if (m.type === 'xy-doc-inplace' && m.doc && m.doc.id) {
+      /* 编辑态保存草稿后单据留在详情页签内继续编辑：只同步其它页签列表数据，不回传来源详情页签
+         （回传会触发来源页 xy-update-doc → openDetail → 重置为只读，误表现为「保存草稿没成功」） */
+      relayToTabs({ type: 'xy-update-doc', doc: m.doc }, srcKey);
+    }
+  });
+
+  /* 菜单入口 */
+  document.querySelectorAll('[data-page]').forEach(function (b) {
+    b.addEventListener('click', function () { activate(b.dataset.page); });
+  });
+  /* 待阅通知入口：滚动到系统通知卡并高亮 */
+  document.querySelectorAll('[data-goto]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var el = document.getElementById(b.dataset.goto);
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      el.classList.remove('flash');
+      void el.offsetWidth;   /* 重启动画 */
+      el.classList.add('flash');
+    });
+  });
+  /* 工作台快捷入口：直接新开「新增提货委托」页签 */
+  document.querySelectorAll('[data-create]').forEach(function (b) {
+    b.addEventListener('click', openCreateTab);
+  });
+
+  /* 页签点击 / 关闭（事件委托，渲染后无需重绑） */
+  document.getElementById('tabs').addEventListener('click', function (e) {
+    var x = e.target.closest('[data-close-tab]');
+    if (x) { e.stopPropagation(); closeTab(x.dataset.closeTab); return; }
+    var t = e.target.closest('[data-tab]');
+    if (t && t.dataset.tab !== current) activate(t.dataset.tab);
+  });
+
+  /* 左侧菜单收缩 */
+  (function () {
+    var side = document.querySelector('.side');
+    var btn = document.getElementById('sideToggle');
+    if (!side || !btn) return;
+    btn.addEventListener('click', function () {
+      var c = side.classList.toggle('collapsed');
+      btn.title = c ? '展开菜单' : '收起菜单';
+      btn.setAttribute('aria-expanded', String(!c));
+      document.querySelectorAll('.nav-item').forEach(function (b) {
+        var sp = b.querySelector('span');
+        b.title = (c && sp) ? sp.textContent : '';
+      });
+    });
+  })();
+
+  /* 收货确认入口的角标（待我确认 1） */
+  var navReceipt = document.querySelector('.nav-item[data-page="receipt"]');
+  if (navReceipt) navReceipt.querySelector('.cnt').textContent = '1';
+
+  /* 启动即激活提货单管理：加载 iframe、切换 page show、渲染页签 */
+  activate('pickup');
+</script>
+<!-- 产品规则常量（测试用例读取此块生成断言；改规则先改这里） -->
+<script id="xy-rules" type="application/json">
+{
+  "page": "门户工作台",
+  "menus": ["我的工作台", "提货单管理", "我的提货委托2", "我的合同", "收货确认"],
+  "dynTabs": ["新增提货委托", "提货委托详情"]
+}
+</script>
+</body>
+</html>
