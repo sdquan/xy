@@ -1,0 +1,2503 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#D80C1E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="贸易门户">
+<title>贸易自助门户 · 微信小程序原型</title>
+<style>
+  :root{
+    /* ===== Design Tokens ===== */
+    /* 权威：微信官方《小程序设计指南》— 字号/字体/Tab/热区/基准宽度/提示时长 */
+    /* 补充：CoDesign（微信官方主指南未提供时）— 行高/间距/圆角/图标/动效/对比度 */
+    /* 品牌色与语义色：语义色加深以满足文本对比度 >= 4.5:1 */
+    --red:#D80C1E; --red-deep:#B00A18; --red-soft:#FBECEB;
+    --gold:#6E5638; --gold-soft:#F4EFE7; --brick:#9C4032;
+    --ink:#1F2329; --ink2:#4E5969; --ink3:#6B7280;
+    --line:#E8EAED; --line2:#DFE3E8; --paper:#F2F4F6; --plate:#FFF;
+    --green:#2E7D32; --orange:#B26A00; --blue:#1F5C99;
+    /* 字体：跟随运行系统字体（微信官方），不锁定单一字体 */
+    --num:system-ui,-apple-system,"Segoe UI",sans-serif;
+    --body:system-ui,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    --doc:"Noto Serif SC","SimSun","Songti SC",serif;
+    /* 字号阶梯：微信官方 22/17/15/14/12 pt，落地为等值 px */
+    --fs-aux:12px; --fs-body:14px; --fs-body-lg:15px; --fs-title:17px; --fs-title-lg:22px;
+    --lh:1.5;                 /* 行高 = 字号 x 1.5（CoDesign 补充） */
+    --sp-1:8px; --sp-2:12px; --sp-3:16px;   /* 统一间距 8/12/16（CoDesign 补充） */
+    --radius:8px;             /* 统一圆角（CoDesign 补充） */
+    --tap:44px;               /* 点击热区约 7-9mm≈44x44px（微信官方），优先用标准控件尺寸 */
+    --dur:250ms;              /* 过渡动效 200-300 ms（CoDesign 补充） */
+    --toast:1500ms;           /* 弹出提示 1.5 秒自动消失（微信官方） */
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:var(--body);color:var(--ink);background:#E9ECF0;font-size:var(--fs-body);line-height:var(--lh)}
+  button,input,select,textarea{font-family:var(--body);font-size:inherit;outline:none}
+  button{cursor:pointer}
+  button,a,.tab,.qi,.mini-item,.chip,.pickrow,.lc-h,.nt,.asset,.notice,.fold-h{transition:background var(--dur) ease,color var(--dur) ease,border-color var(--dur) ease,opacity var(--dur) ease}
+  .num{font-family:var(--num);font-variant-numeric:tabular-nums}
+
+  /* ===== 舞台与手机外壳 ===== */
+  .stage{display:flex;justify-content:center;align-items:flex-start;padding:26px 16px 60px}
+  .phone{width:402px;height:874px;flex:0 0 402px;background:var(--paper);border:9px solid #1C1F23;border-radius:55px;
+    box-shadow:0 18px 50px rgba(0,0,0,.28);overflow:hidden;display:flex;flex-direction:column;position:relative}
+  /* 全屏按钮 */
+  .fs-btn{position:fixed;right:14px;bottom:14px;z-index:9999;width:44px;height:44px;border-radius:50%;
+    background:rgba(31,35,41,.82);color:#fff;border:0;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 4px 14px rgba(0,0,0,.3);backdrop-filter:blur(4px)}
+  .fs-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .fs-btn:active{background:#1F2329}
+  /* 全屏 / 手机端：手机壳铺满可视区，高度用 JS 实测的 --app-h（见脚本），杜绝底部露底 */
+  body.fs-mode{overflow:hidden;background:var(--paper)}
+  body.fs-mode .stage{padding:0;gap:0;height:var(--app-h,100dvh);display:block;background:var(--paper)}
+  body.fs-mode .phone{position:fixed;top:0;left:0;right:0;bottom:auto;width:auto;
+    height:var(--app-h,100dvh);max-width:none;flex:none;border:0;border-radius:0;box-shadow:none;background:var(--paper)}
+  body.fs-mode .fs-btn{right:10px;bottom:calc(64px + env(safe-area-inset-bottom))}
+  body.fs-mode .statusbar{height:max(54px, env(safe-area-inset-top));flex:0 0 auto}
+  body.fs-mode .tabbar{padding-bottom:env(safe-area-inset-bottom);height:calc(56px + env(safe-area-inset-bottom));flex:0 0 auto}
+  /* 手机浏览器直接打开：默认铺满，全程无留白，高度用 --app-h 实测值 */
+  @media (max-width:480px){
+    html,body{height:100%;height:var(--app-h,100dvh);overflow:hidden;background:var(--paper)}
+    body:not(.fs-mode) .stage{padding:0;gap:0;height:var(--app-h,100dvh);display:block;background:var(--paper)}
+    body:not(.fs-mode) .phone{position:fixed;top:0;left:0;right:0;bottom:auto;width:auto;
+      height:var(--app-h,100dvh);max-width:none;flex:none;border:0;border-radius:0;box-shadow:none;background:var(--paper)}
+    body:not(.fs-mode) .statusbar{height:max(54px, env(safe-area-inset-top));flex:0 0 auto}
+    body:not(.fs-mode) .tabbar{padding-bottom:env(safe-area-inset-bottom);height:calc(56px + env(safe-area-inset-bottom))}
+  }
+  .statusbar{height:54px;flex:0 0 54px;background:var(--red);color:#fff;display:flex;align-items:flex-end;justify-content:space-between;
+    padding:0 24px 8px;font-size:12px;letter-spacing:.02em}
+  .statusbar .sb-r{display:flex;align-items:center;gap:8px}
+  .statusbar .battery{width:18px;height:9px;border:1px solid #fff;border-radius:2px;position:relative}
+  .statusbar .battery::after{content:"";position:absolute;right:-3px;top:2px;width:2px;height:3px;background:#fff}
+  .navbar{height:44px;flex:0 0 44px;background:var(--red);color:#fff;display:flex;align-items:center;justify-content:center;
+    position:relative;z-index:7;font-size:15px;font-weight:600;letter-spacing:.04em}
+  .navbar .back{position:absolute;left:10px;top:0;height:44px;width:44px;display:flex;align-items:center;justify-content:center;
+    background:none;border:0;color:#fff;font-size:17px;line-height:1}
+  .navbar .caps{position:absolute;right:10px;top:9px;height:26px;display:flex;align-items:center;border:1px solid rgba(255,255,255,.55);
+    border-radius:13px;color:#fff;font-size:12px}
+  .navbar .caps span{padding:0 9px;line-height:24px}
+  .navbar .caps span+span{border-left:1px solid rgba(255,255,255,.45)}
+  .body{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;background:var(--paper);scrollbar-width:none;
+    overscroll-behavior-y:contain}
+  .body::-webkit-scrollbar{display:none}
+  /* 下拉刷新：指示条从导航栏下方滑出，松手后回弹 */
+  .pull-tip{position:absolute;left:0;right:0;height:40px;display:flex;align-items:center;justify-content:center;gap:6px;
+    font-size:12px;color:var(--ink3);background:var(--paper);transform:translateY(-100%);
+    transition:transform .22s ease;pointer-events:none;z-index:6}
+  .pull-tip.on{transition:none}
+  .pull-tip .sp{width:13px;height:13px;border:2px solid var(--line2);border-top-color:var(--red);border-radius:50%;flex:0 0 13px}
+  .pull-tip.loading .sp{animation:pullspin .7s linear infinite}
+  @keyframes pullspin{to{transform:rotate(360deg)}}
+  .tabbar{height:64px;flex:0 0 64px;background:#fff;border-top:1px solid var(--line);display:flex;align-items:stretch;padding-bottom:6px}
+  .tabbar .tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:none;border:0;
+    color:var(--ink3);font-size:12px;position:relative}
+  .tabbar .tab.on{color:var(--red);font-weight:600}
+  .tabbar .tab svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .tabbar .tab .badge{position:absolute;top:5px;left:calc(50% + 6px);min-width:14px;height:14px;padding:0 3px;border-radius:7px;
+    background:var(--red);color:#fff;font-size:10px;line-height:14px;font-family:var(--num)}
+
+  /* ===== 通用页面元素 ===== */
+  .pg{padding:12px 12px 26px;min-height:100%}
+.pg.fill{display:flex;flex-direction:column}      /* 内容不满一屏时，底部操作条贴到屏幕底部 */
+.pg.fill .footbar{margin-top:auto}
+  .sec{margin-bottom:12px}
+  .sec-h{display:flex;align-items:center;justify-content:space-between;margin:0 2px 8px}
+  .sec-h h3{font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
+  .sec-h h3::before{content:"";width:3px;height:13px;border-radius:2px;background:var(--red)}
+  .sec-h .more{font-size:12px;color:var(--ink3);background:none;border:0}
+  .card{background:#fff;border:1px solid var(--line2);border-radius:8px;overflow:hidden}
+  .card[hidden]{display:none}
+  .card-pad{padding:12px}
+  .kv{display:flex;align-items:flex-start;gap:12px;padding:8px 0;font-size:14px}
+  .kv .k{flex:0 0 82px;color:var(--ink3);text-align:right}
+  .kv .v{flex:1;min-width:0;word-break:break-all;color:var(--ink)}
+  .kv .v.strong{font-weight:600}
+  .kv .v.num{font-variant-numeric:tabular-nums}
+  .kv .v.txt-red{color:var(--red)}
+  .kv .v.txt-gray{color:var(--ink3)}
+  .divider{height:1px;background:var(--line);margin:8px 0}
+  .muted{color:var(--ink3)}
+  .tiny{font-size:12px}
+  .note{font-size:12px;color:var(--ink3);line-height:1.7;padding:8px 4px}
+  .note b{color:var(--ink2)}
+  .tag{display:inline-block;padding:1px 7px;border-radius:3px;font-size:12px;line-height:18px;white-space:nowrap}
+  .tag.red{background:var(--red-soft);color:var(--red)}
+  .tag.gold{background:var(--gold-soft);color:var(--gold)}
+  .tag.blue{background:#EDF1F5;color:var(--blue)}
+  .tag.gray{background:#F2F3F5;color:var(--ink2)}
+  .tag.green{background:#EBF5E6;color:var(--green)}
+  .tag.orange{background:#FDF2E3;color:#96510A}
+  .tag.brick{background:#F7ECE9;color:var(--brick)}
+  .txt-red{color:var(--red)} .txt-green{color:var(--green)} .txt-orange{color:var(--orange)} .txt-brick{color:var(--brick)} .txt-gray{color:var(--ink3)}
+  .btn{height:var(--tap);padding:0 var(--sp-3);border-radius:var(--radius);border:1px solid var(--line2);background:#fff;color:var(--ink2);font-size:14px}
+  .btn.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+  .btn.danger{background:#fff;border-color:var(--brick);color:var(--brick)}
+  .btn.ghost{background:transparent;border-color:transparent;color:var(--red)}
+  .btn.block{width:100%;height:44px;font-size:15px}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap}
+  .btn-row .btn{flex:1;min-width:88px}
+  .empty{text-align:center;color:var(--ink3);padding:28px 10px;font-size:14px}
+
+  /* ===== 表单 ===== */
+  .form{background:#fff;border:1px solid var(--line2);border-radius:8px;padding:4px 12px}
+  .fld{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .fld[hidden]{display:none}
+  .fld:last-child{border-bottom:0}
+  .fld label{flex:0 0 92px;font-size:14px;color:var(--ink2);text-align:right}
+  .req{color:var(--red)}
+  .fld input,.fld select,.fld textarea{flex:1;min-width:0;height:34px;border:1px solid var(--line2);border-radius:var(--radius);padding:0 9px;background:#fff;color:var(--ink);font-size:14px}
+  .fld textarea{height:64px;padding:8px 9px;resize:none}
+  /* 车次模式：日期按车次在提货信息维护，基础信息此处自动归集、不可录入 */
+  .fld input[readonly]{background:var(--paper);color:var(--ink2);pointer-events:none}
+  .fld input:focus,.fld select:focus,.fld textarea:focus{border-color:var(--red)}
+  .fld .static{flex:1;font-size:14px;color:var(--ink);padding:8px 0}
+  .fld .codebtn{flex:0 0 auto;height:34px;padding:0 9px;border:1px solid var(--red);color:var(--red);background:#fff;border-radius:var(--radius);font-size:12px}
+  /* ===== 浮层下拉（替换浏览器原生 select 弹窗） ===== */
+  .fld select,.ml-f select{appearance:none;-webkit-appearance:none;
+    background-image:url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238A9099' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 9px center;padding-right:26px;cursor:pointer}
+  .ml-f.hz select{padding-right:22px}
+  .sel-mask{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.18);animation:fadeIn .16s ease}
+  .sel-pop{position:fixed;z-index:9001;background:#fff;border-radius:10px;overflow:hidden;
+    box-shadow:0 10px 34px rgba(0,0,0,.22);max-height:60vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    animation:selIn .16s ease}
+  .sel-pop .opt{display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:12px 14px;font-size:14px;color:var(--ink);border-bottom:1px solid var(--line);cursor:pointer}
+  .sel-pop .opt:last-child{border-bottom:0}
+  .sel-pop .opt:active{background:#F4F5F7}
+  .sel-pop .opt.on{color:var(--red);font-weight:600;background:var(--red-soft)}
+  .sel-pop .opt .ck{font-size:13px;color:var(--red)}
+  @keyframes selIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  .checkline{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink2);padding:8px 2px}
+  .checkline input{width:14px;height:14px;accent-color:var(--red)}
+  .err{color:var(--red);font-size:12px;padding:2px 0 0 100px;display:none}
+  .err.on{display:block}
+  .steps{display:flex;align-items:center;justify-content:center;gap:0;padding:14px 10px;background:#fff;border-bottom:1px solid var(--line)}
+  .steps .st{display:flex;align-items:center;gap:8px;color:var(--ink3);font-size:12px}
+  .steps .st i{width:18px;height:18px;border-radius:50%;background:#E8EAED;color:#fff;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12px}
+  .steps .st.on{color:var(--red);font-weight:600}
+  .steps .st.on i{background:var(--red)}
+  .steps .st.done i{background:var(--green)}
+  .steps .ln{width:26px;height:1px;background:var(--line2);margin:0 8px}
+
+  /* ===== 登录 / 注册 ===== */
+  .auth{background:linear-gradient(165deg,#FFF6F5 0%,#FBECEB 40%,var(--paper) 40.2%);min-height:100%}
+  .auth-logo{text-align:center;padding:40px 0 18px}
+  .auth-logo .mark{width:56px;height:56px;border-radius:var(--radius);background:var(--red);color:#fff;font-family:var(--doc);font-size:22px;
+    font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 10px}
+  .auth-logo b{font-family:var(--doc);font-size:17px;letter-spacing:.12em}
+  .auth-logo p{font-size:12px;color:var(--ink3);margin-top:2px}
+  .auth-box{margin:0 24px;background:#fff;border:1px solid var(--line2);border-radius:var(--radius);padding:14px 14px 8px;box-shadow:0 4px 18px rgba(216,12,30,.06)}
+  .auth-box .fld label{flex-basis:62px}
+  .auth-links{display:flex;justify-content:space-between;padding:12px 26px 0;font-size:12px;color:var(--ink3)}
+  .auth-links a{color:var(--red);text-decoration:none}
+  .auth-foot{text-align:center;color:var(--ink3);font-size:12px;padding:18px 0 0}
+  /* 快速登录：置于表单下方的次要入口 */
+  .auth-quick{margin:26px 24px 0;text-align:center}
+  .auth-quick .auth-or{margin:0 0 16px}
+  .wxlogin{height:42px;padding:0 26px;border:0;border-radius:21px;background:#07C160;color:#fff;
+    font-size:15px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+  .wxlogin:active{background:#06AD56}
+  .wxlogin svg{width:19px;height:19px;fill:#fff}
+  .auth-hint{text-align:center;font-size:11.5px;color:var(--ink3);padding:9px 0 2px}
+  .auth-or{display:flex;align-items:center;gap:8px;color:var(--ink3);font-size:11.5px;margin:14px 0 6px}
+  .auth-or:before,.auth-or:after{content:'';flex:1;height:1px;background:var(--line)}
+  /* 模拟微信手机号授权弹窗 */
+  .mask.center{align-items:center;padding:0 30px}
+  .wx-auth{width:100%;background:#fff;border-radius:14px;overflow:hidden;animation:selIn .18s ease}
+  .wx-auth-h{text-align:center;font-size:13px;color:var(--ink3);padding:16px 0 0}
+  .wx-auth-t{text-align:center;font-size:15px;font-weight:600;color:var(--ink);padding:8px 20px 4px}
+  .wx-auth-p{text-align:center;font-size:20px;font-weight:700;color:var(--ink);font-family:var(--num);padding:6px 0 14px}
+  .wx-auth-note{text-align:center;font-size:11px;color:var(--ink3);padding:0 24px 14px;line-height:1.5}
+  .wx-auth-f{display:flex;border-top:1px solid var(--line)}
+  .wx-auth-f .wx-btn{flex:1;height:48px;border:0;background:#fff;font-size:16px;color:var(--ink2)}
+  .wx-auth-f .wx-btn.yes{color:#07C160;font-weight:600;border-left:1px solid var(--line)}
+  .wx-auth-f .wx-btn:active{background:#F4F5F7}
+  .wx-auth-f .wx-btn:disabled{opacity:.6}
+
+  /* ===== 工作台（品牌头 + 彩色入口 + 任务卡） ===== */
+  .hero{position:relative;background:linear-gradient(120deg,#D80C1E,#C20D1B 55%,#A80714);color:#fff;
+    margin:-12px -12px 0;padding:14px 14px 16px;overflow:hidden;border-radius:0 0 20px 20px}
+  .hero::before{content:"";position:absolute;top:-46px;right:-26px;width:190px;height:190px;border-radius:34px;
+    background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,0));transform:rotate(28deg)}
+  .hero::after{content:"";position:absolute;bottom:-64px;left:-46px;width:210px;height:130px;border-radius:50%;background:rgba(255,255,255,.06)}
+  .hero .brand{position:relative;display:flex;align-items:center;gap:8px}
+  .hero .slogan{position:relative;font-size:16px;font-weight:800;letter-spacing:.03em;line-height:1.3}
+  .hero .slogan em{color:#FFD9A8;font-style:normal;font-weight:600}
+  .hero .en{position:relative;margin-left:auto;font-size:9px;letter-spacing:.18em;opacity:.55;font-weight:600}
+  .hero .more{position:relative;width:26px;height:20px;border-radius:10px;background:rgba(255,255,255,.2);text-align:center;line-height:19px;font-size:13px}
+  .hero .hrow{position:relative;display:flex;align-items:center;gap:8px;margin-top:12px}
+  .hero .hsearch{flex:1;height:38px;border-radius:19px;background:rgba(255,255,255,.96);display:flex;align-items:center;
+    padding:0 14px;color:var(--ink3);font-size:12px}
+  .hero .hsearch::before{content:'⌕';color:var(--red-deep);font-size:16px;margin-right:8px}
+  .hero .bell{width:38px;height:38px;flex:0 0 38px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;position:relative}
+  .hero .bell svg{width:19px;height:19px;fill:none;stroke:var(--red);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .hero .bell::after{content:"";position:absolute;top:7px;right:8px;width:6px;height:6px;border-radius:50%;background:var(--red)}
+  .quick{position:relative;z-index:2;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .quick .qi{background:#fff;border-radius:14px;padding:14px 3px 12px;text-align:center;box-shadow:0 3px 12px rgba(0,0,0,.08)}
+  .quick .qi .ic{width:44px;height:44px;margin:0 auto 8px;border-radius:13px;display:flex;align-items:center;justify-content:center}
+  .quick .qi .ic svg{width:24px;height:24px;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .quick .qi .nm{font-size:13px;font-weight:700;color:var(--ink)}
+  .quick .qi .ct{font-family:var(--num);font-size:12px;color:var(--red);margin-top:1px}
+  .q1 .ic{background:#FFF0E8}.q1 .ic svg{stroke:#E8452B}
+  .q2 .ic{background:#EAF3FF}.q2 .ic svg{stroke:#2F6FB2}
+  .q3 .ic{background:#EAF7EF}.q3 .ic svg{stroke:#2F9E5E}
+  .q4 .ic{background:#FFF4DF}.q4 .ic svg{stroke:#D98A1F}
+  .q5 .ic{background:#F0EDFF}.q5 .ic svg{stroke:#6B5BD2}
+  .q6 .ic{background:#E6F7F5}.q6 .ic svg{stroke:#2B8C8A}
+  .nbar{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line2);border-radius:8px;padding:8px 11px;margin-top:12px}
+  .nbar .rdot{width:6px;height:6px;flex:0 0 6px;border-radius:50%;background:var(--red)}
+  .nbar .tag{font-size:12px;font-weight:700;color:var(--red)}
+  .nbar .txt{flex:1;min-width:0;font-size:12px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nbar .arw{color:var(--ink3);font-size:14px}
+  .sec-title{font-size:15px;font-weight:800;margin:16px 2px 9px;display:flex;align-items:center;gap:8px}
+  .sec-title::before{content:"";width:4px;height:15px;border-radius:2px;background:var(--red)}
+  .sec-title .upd{font-size:11px;font-weight:400;color:var(--ink3)}
+  .sec-h h3.bar::before{content:"";display:inline-block;width:4px;height:14px;border-radius:2px;background:var(--red);margin-right:6px;vertical-align:-2px}
+  .task-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .task-card{border:0;border-radius:12px;padding:12px;position:relative;min-height:86px;box-sizing:border-box;
+    display:flex;flex-direction:column;justify-content:space-between}
+  /* 底色：白底 + 右上角淡色径向渐变（采样自定稿截图） */
+  .task-card:nth-child(1){background:radial-gradient(ellipse 100px 60px at 100% 0%,#FBEDEF 0%,#FFFFFF 100%)}
+  .task-card:nth-child(2){background:radial-gradient(ellipse 100px 60px at 100% 0%,#FDF5EB 0%,#FFFFFF 100%)}
+  .task-card:nth-child(3){background:radial-gradient(ellipse 100px 60px at 100% 0%,#EFF4FD 0%,#FFFFFF 100%)}
+  .task-card:nth-child(4){background:radial-gradient(ellipse 100px 60px at 100% 0%,#F4F2FD 0%,#FFFFFF 100%)}
+  .task-card .tt{font-size:13px;color:var(--ink2);display:flex;align-items:center;gap:6px;text-align:left}
+  .task-card .tt::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--red);flex:0 0 6px}
+  .task-card:nth-child(2) .tt::before{background:#F0A020}
+  .task-card:nth-child(3) .tt::before{background:#3D86E0}
+  .task-card:nth-child(4) .tt::before{background:#8B6BE8}
+  .task-card .tr{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
+  .task-card .tv{font-family:var(--num);font-size:24px;font-weight:700;color:var(--red-deep);line-height:1.1}
+  .task-card:nth-child(2) .tv{color:#E8891B}
+  .task-card:nth-child(3) .tv{color:#2F6FB2}
+  .task-card:nth-child(4) .tv{color:#6B5BD2}
+  .task-card .tv small{font-size:12px;color:var(--ink3);font-weight:400;margin-left:3px}
+  .task-card .lk{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;background:#fff;
+    border:1px solid var(--red);border-radius:999px;padding:2px 8px;font-size:11px;line-height:1.3;color:var(--red);white-space:nowrap}
+  .pick-card{background:#fff;border-radius:12px;padding:12px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+  .pick-card .pcTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .pick-card .no{font-family:var(--num);font-size:14px;font-weight:700;color:var(--ink)}
+  .pick-card .no small{font-weight:400;color:var(--ink3);margin-left:4px}
+  .pick-card .pcSub{font-size:11px;color:var(--ink3);margin-top:6px}
+  .pick-card .pcShip{font-size:12px;color:var(--ink2);display:flex;justify-content:space-between;margin-top:12px}
+  .pick-card .pcShip b{font-family:var(--num);color:var(--red-deep)}
+  .pick-card .bar{height:5px;border-radius:3px;background:#F0F1F3;overflow:hidden;margin-top:6px}
+  .pick-card .bar i{display:block;height:100%;background:linear-gradient(90deg,#FF6B57,#D80C1E);border-radius:3px}
+  .pick-card .pcGrid{display:grid;grid-template-columns:repeat(3,1fr);margin-top:12px;border:1px solid var(--line2);border-radius:8px;overflow:hidden}
+  .pick-card .pcGrid div{padding:8px 6px;text-align:center;background:#FAFAFB}
+  .pick-card .pcGrid div+div{border-left:1px solid var(--line2)}
+  .pick-card .pcGrid span{display:block;font-size:11px;color:var(--ink3)}
+  .pick-card .pcGrid b{display:block;font-size:12px;color:var(--ink);margin-top:2px;font-weight:600}
+  .fab{position:absolute;right:18px;bottom:76px;z-index:5;width:44px;height:44px;border-radius:50%;background:#2A2D33;
+    border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center}
+  .fab svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .mini-item{padding:12px 12px;border-bottom:1px dashed var(--line);cursor:pointer}
+  .mini-item:last-child{border-bottom:0}
+  .mini-item .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .mini-item .no{font-family:var(--num);font-size:14px;font-weight:600;color:var(--red-deep)}
+  .mini-item .sub{font-size:12px;color:var(--ink3);margin-top:2px;line-height:1.5}
+  .asset{display:flex;align-items:center;gap:12px;padding:12px 12px;border-bottom:1px dashed var(--line)}
+  .asset:last-child{border-bottom:0}
+  .asset .ic{width:32px;height:32px;border-radius:8px;background:var(--red-soft);color:var(--red);display:flex;align-items:center;justify-content:center;font-weight:700;flex:0 0 auto}
+  .asset .val{font-family:var(--num);font-size:15px;font-weight:700;color:var(--red-deep)}
+  .asset .val small{font-size:12px;color:var(--ink3);font-weight:400;margin-left:8px}
+  .asset .ln{font-size:12px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .notice{padding:8px 12px;border-bottom:1px dashed var(--line)}
+  .notice:last-child{border-bottom:0}
+  .notice .t{font-size:14px;font-weight:600}
+  .notice .t .unread{display:inline-block;background:var(--red);color:#fff;font-size:10px;font-weight:400;border-radius:7px;padding:0 5px;margin-left:5px;vertical-align:1px}
+  .notice .s{font-size:12px;color:var(--ink3);margin-top:1px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .notice .d{font-size:12px;color:var(--ink3);font-family:var(--num);margin-top:2px}
+  .nt-num{display:inline-block;min-width:15px;height:15px;line-height:15px;padding:0 4px;margin-left:4px;border-radius:8px;
+    background:var(--red);color:#fff;font-size:10px;font-family:var(--num);text-align:center;vertical-align:1px}
+  /* 系统通知页 */
+  .seg{display:flex;background:#EFEFF3;border-radius:var(--radius);padding:3px;margin-bottom:12px}
+  .seg button{flex:1;height:32px;border:0;background:transparent;border-radius:var(--radius);font-size:14px;color:var(--ink2)}
+  .seg button.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .nt-bar{display:flex;justify-content:space-between;align-items:center;padding:0 2px 8px}
+  .nt-all{border:0;background:none;color:var(--red);font-size:12px;padding:0}
+  .nt-date{font-size:12px;color:var(--ink3);padding:8px 4px}
+  .nt{display:flex;align-items:flex-start;gap:12px;padding:12px 12px;border-bottom:1px solid var(--line)}
+  .nt:last-child{border-bottom:0}
+  .nt-ic{width:34px;height:34px;flex:0 0 34px;border-radius:var(--radius);background:var(--red-soft);display:flex;align-items:center;justify-content:center}
+  .nt-ic svg{width:18px;height:18px;fill:none;stroke:var(--red);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .nt-body{flex:1;min-width:0}
+  .nt-t{font-size:14px;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:8px}
+  .nt-t .dot{width:6px;height:6px;flex:0 0 6px;border-radius:50%;background:var(--red)}
+  .nt-s{font-size:12px;color:var(--ink2);margin-top:3px;line-height:1.5}
+  .nt-arw{color:#C6CAD1;font-size:15px;line-height:1.3}
+
+  /* ===== 搜索栏 / 弹层筛选 / 列表卡片 ===== */
+  .sbar{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+  /* 列表页顶部搜索栏滚动锁定：贴在导航栏下方，背景遮住下方滚动内容 */
+  .pg-lock{padding-top:0}
+  .pg-lock .sbar{position:sticky;top:0;z-index:5;background:var(--paper);
+    margin:0 -12px;padding:12px 12px;box-sizing:border-box;border-bottom:1px solid var(--line)}
+  .sbox{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:40px;background:#fff;border:1px solid var(--line2);border-radius:20px;padding:0 12px}
+  .sbox::before{content:'⌕';color:var(--ink3);font-size:15px;line-height:1}
+  .sbox input{flex:1;min-width:0;border:0;background:transparent;font-size:14px;color:var(--ink)}
+  .sbox input::placeholder{color:var(--ink3)}
+  .sgo{height:40px;padding:0 15px;border:0;border-radius:20px;background:var(--red);color:#fff;font-size:14px;font-weight:600}
+  .fab-add{position:absolute;right:18px;bottom:72px;z-index:6;width:50px;height:50px;border-radius:50%;border:3px solid #fff;
+    background:var(--red);color:#fff;font-size:22px;font-weight:300;line-height:1;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 3px 12px rgba(216,12,30,.35)}
+  .list-foot{text-align:center;padding:14px 0 6px;font-size:12px;color:var(--ink3)}
+  .fbtn{position:relative;height:40px;padding:0 12px;border:1px solid var(--line2);border-radius:20px;background:#fff;color:var(--ink2);font-size:14px}
+  .fbtn.on{border-color:var(--red);color:var(--red)}
+  .fbadge{position:absolute;top:-5px;right:-4px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:var(--red);color:#fff;
+    font-size:10px;line-height:16px;text-align:center;font-family:var(--num)}
+  .qsec{font-size:12px;color:var(--ink3);padding:12px 4px 5px}
+  .ios-group{background:#fff;border-radius:var(--radius);overflow:hidden;margin-bottom:2px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .ios-row{display:flex;align-items:center;min-height:46px;padding:0 12px;gap:8px;border-bottom:1px solid var(--line)}
+  .ios-row:last-child{border-bottom:0}
+  .ios-row .lb{flex:0 0 78px;font-size:14px;color:var(--ink)}
+  .ios-row .ctl{flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-end}
+  .ios-row .ctl.sel::after{content:'›';color:var(--ink3);font-size:17px;line-height:1;margin-left:4px}
+  .ios-row input,.ios-row select{flex:1;min-width:0;height:44px;border:0;background:transparent;text-align:right;
+    font-size:14px;color:var(--ink);padding:0;appearance:none}
+  .ios-row input::placeholder{color:var(--ink3)}
+  .ios-row input:focus,.ios-row select:focus{outline:none}
+  .ios-err{font-size:12px;color:var(--red);padding:8px 4px 0;display:none}
+  .ios-err.on{display:block}
+  .sheet .sb{padding:0 14px 12px}
+  .chipbar{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+  .chipbar::-webkit-scrollbar{display:none}
+  .chipbar .chip{flex:0 0 auto;padding:4px 11px;border:1px solid var(--line2);border-radius:14px;background:#fff;color:var(--ink2);font-size:12px}
+  .chipbar .chip.on{background:var(--red-soft);border-color:#E9B7BE;color:var(--red);font-weight:600}
+  /* 收货列表：状态页签栏 */
+  .sbar.stabs{align-items:center;gap:8px}
+  .sbar.stabs .chipbar{flex:1;min-width:0;margin:0;padding-bottom:0}
+  .sbar.stabs .chip b{margin-left:3px;font-family:var(--num);font-weight:600;color:var(--ink3)}
+  .sbar.stabs .chip.on b{color:var(--red)}
+  .lc{background:#fff;border:1px solid var(--line2);border-radius:8px;margin-bottom:8px;overflow:hidden}
+  /* 头部：第一行 单号+版本 / 状态徽章；第二行 类型标签 */
+  .lc-h{padding:12px 12px 10px}
+  .lc-h .row1{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .lc-h .no{font-family:var(--num);font-size:17px;font-weight:700;color:var(--ink);letter-spacing:.01em}
+  .lc-h .no .v{font-size:12px;font-weight:400;color:var(--ink3);margin-left:2px}
+  .lc-h .tag{margin-top:8px}
+  .tag.type-blue{background:#EAF2FB;color:#1F5C99}
+  /* 状态徽章（含呼吸圆点） */
+  .st-badge{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;font-size:12px;font-weight:600;
+    padding:3px 9px;border-radius:999px;line-height:1.5}
+  .st-badge .dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:0 0 6px}
+  .st-badge.pulse .dot{animation:pulse 1.6s ease-in-out infinite}
+  .st-badge.red{background:var(--red-soft);color:var(--red)}
+  .st-badge.gold{background:var(--gold-soft);color:var(--gold)}
+  .st-badge.blue{background:#EAF2FB;color:#1F5C99}
+  .st-badge.gray{background:#F2F3F5;color:var(--ink2)}
+  .st-badge.green{background:#EBF5E6;color:var(--green)}
+  .st-badge.orange{background:#FDF2E3;color:#96510A}
+  .st-badge.brick{background:#F7ECE9;color:var(--brick)}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.6)}}
+  /* 主体：两列字段 + 整行数量 + 整行状态 */
+  .lc-b{padding:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+  .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+  .field{display:flex;flex-direction:column;gap:4px;min-width:0}
+  .field.full{grid-column:1 / -1}
+  .field .lbl{font-size:12px;color:var(--ink3);font-weight:400}
+  .field .val{font-size:15px;font-weight:600;color:var(--ink);word-break:break-all;line-height:1.4}
+  .field .val .tag{font-weight:400;vertical-align:1px}
+  .qtyline{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px}
+  .qtyline .big{font-family:var(--num);font-size:22px;font-weight:800;color:var(--ink);line-height:1}
+  .qtyline .big small{font-size:12px;font-weight:400;color:var(--ink3);margin-left:2px}
+  .qtyline .sub{font-size:12px;color:var(--ink3)}
+  .qtyline .sub b{font-family:var(--num);font-weight:600;color:var(--ink2)}
+  .qtyline .sub .un b{color:var(--orange)}
+  /* 底部：时间 + 操作 */
+  .lc-f{padding:10px 12px;background:#FAFBFC;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .lc-f .time{font-size:12px;color:var(--ink3);font-family:var(--num)}
+  .lc-f .acts{display:flex;align-items:center;gap:8px}
+  .link-op{border:0;background:none;color:var(--blue);font-size:12px;font-weight:500;padding:6px 0;display:inline-flex;align-items:center;gap:2px}
+  .link-op .arw{font-size:13px;line-height:1}
+  .link-op.muted{color:var(--ink3)}
+  .btn-outline{height:30px;padding:0 14px;border:1px solid var(--red);color:var(--red);background:#fff;border-radius:15px;font-size:12px;font-weight:600}
+  .btn-outline.muted{border-color:var(--line2);color:var(--ink3)}
+  .btn-outline:active{background:var(--red-soft)}
+  /* 卡片底部操作按钮：按性质分三级 */
+  .btn-fill{height:30px;padding:0 14px;border:1px solid var(--red);background:var(--red);color:#fff;
+    border-radius:15px;font-size:12px;font-weight:600}
+  .btn-fill:active{background:var(--red-deep);border-color:var(--red-deep)}
+  .btn-line{height:30px;padding:0 12px;border:1px solid var(--line2);background:#fff;color:var(--ink2);
+    border-radius:15px;font-size:12px;font-weight:500}
+  .btn-line:active{background:var(--paper);border-color:#CBD2DA}
+  /* 卡片底部按钮统一紧凑尺寸，避免多个按钮挤行 */
+  .lc-f .btn-fill,.lc-f .btn-line,.lc-f .btn-outline{height:28px;padding:0 11px;font-size:12px;white-space:nowrap}
+  .xrow{background:#FAFBFC;border-top:1px dashed var(--line2);padding:8px 10px}
+  .xrow .xt{font-size:12px;color:var(--ink3);margin-bottom:5px}
+  .xline{border:1px solid var(--line2);border-radius:var(--radius);background:#fff;padding:8px 8px;margin-bottom:8px;font-size:12px}
+  .xline .h{display:flex;justify-content:space-between;font-weight:600;margin-bottom:3px}
+  .xline .g{display:flex;justify-content:space-between;color:var(--ink2);padding:1px 0}
+  .xline .op{color:var(--red);border:0;background:none;font-size:12px;padding:0;margin-left:8px;flex:0 0 auto;line-height:1.4}
+  .xline .op:disabled{color:var(--ink3)}
+
+  /* ===== 详情 / 折叠 / 时间轴 ===== */
+  .detail-head{background:#fff;border:1px solid var(--line2);border-radius:8px;padding:12px;margin-bottom:12px}
+  .detail-head .no{font-family:var(--num);font-size:15px;font-weight:700;color:var(--red-deep)}
+  .detail-head .no.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .detail-head .meta{display:flex;gap:8px;align-items:center;margin-top:5px}
+  .detail-head .sub{font-size:12px;color:var(--ink3);margin-top:8px}
+  .fold-h{display:flex;justify-content:space-between;align-items:center;padding:12px 12px;border-bottom:1px solid var(--line);font-size:14px;font-weight:600}
+  .fold-h .caret{color:var(--ink3);font-size:12px;transition:transform var(--dur) ease}
+  .fold.open .fold-h .caret{transform:rotate(90deg);color:var(--red)}
+  .fold-c{padding:8px 12px 10px}
+  .fold[hidden] .fold-c{display:none}
+  table.dt{width:100%;border-collapse:collapse;font-size:12px}
+  table.dt th{background:#F7F8FA;color:var(--ink3);font-weight:500;text-align:left;padding:8px 5px;border-bottom:1px solid var(--line);white-space:nowrap}
+  table.dt td{padding:8px 5px;border-bottom:1px solid var(--line);vertical-align:top}
+  table.dt tr:last-child td{border-bottom:0}
+  .dt-wrap{overflow-x:auto}
+  .mline{background:#fff;border:1px solid var(--line2);border-radius:var(--radius);padding:12px;margin-bottom:8px}
+  /* 详情页多条明细：不用小卡片框，用中线虚线分隔 */
+  .ml-list .mline{background:transparent;border:0;border-radius:0;padding:12px 0;margin:0;border-bottom:1px dashed var(--line2)}
+  .ml-list .mline:first-child{padding-top:2px}
+  .ml-list .mline:last-child{border-bottom:0;padding-bottom:2px}
+  .ml-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .ml-top .pn{font-family:var(--num);font-size:14px;font-weight:700;color:var(--red-deep)}
+  .ml-top .del{border:0;background:none;color:var(--brick);font-size:12px;padding:0}
+  .ml-meta{font-size:12px;color:var(--ink3);margin-bottom:8px}
+  /* 详情页：明细 / 提货信息按基础信息的 kv 布局展示；提货信息摘要行可点开查看全部 */
+  .ci-row{cursor:pointer}
+  .ci-row:active{background:#FAFBFC}
+  .ci-more{font-size:12px;color:var(--ink3)}
+  .ml-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 8px}
+  .ml-f label{display:block;font-size:12px;color:var(--ink2);margin-bottom:3px}
+  .ml-f input,.ml-f select{width:100%;height:32px;border:1px solid var(--line2);border-radius:var(--radius);padding:0 8px;font-size:14px;background:#fff;color:var(--ink)}
+  .ml-f input:focus,.ml-f select:focus{border-color:var(--red)}
+  .ml-f .static{height:32px;line-height:32px;font-size:14px;color:var(--ink2)}
+  .ml-f.hz{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .ml-f.hz label{margin:0;white-space:nowrap}
+  .ml-f.hz .static,.ml-f.hz input,.ml-f.hz select{width:auto;max-width:60%;height:32px;text-align:right;padding:0 6px}
+  .ml-f.hz input[type=number]{width:84px}
+  .nc-info-grid{grid-template-columns:1fr;gap:8px}
+  .nc-info-grid .ml-f.hz label{flex:0 0 92px;font-size:14px;color:var(--ink2);text-align:right;white-space:nowrap}
+  .nc-info-grid .ml-f.hz .static,.nc-info-grid .ml-f.hz input,.nc-info-grid .ml-f.hz select{flex:1;width:auto;max-width:none;height:34px;text-align:left;padding:0 9px;font-size:14px}
+  /* 少选项字段：平铺胶囊（原生 select 隐藏但仍作为取值源） */
+  select.cap-src{display:none}
+  .captabs{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:6px;padding:6px 0}
+  .captabs .cap{height:28px;padding:0 12px;border:1px solid var(--line2);border-radius:14px;background:#fff;
+    font-size:12.5px;color:var(--ink2);line-height:26px}
+  .captabs .cap.on{border-color:var(--red);background:var(--red-soft);color:var(--red);font-weight:600}
+  .captabs .cap:disabled{opacity:.42}
+  .recog{padding:12px 12px 6px}
+  .recog-trigger{width:100%;height:34px;border:1px dashed var(--line2);border-radius:var(--radius);padding:0 10px;
+    background:#FAFBFC;color:var(--ink3);font-size:12px;display:flex;align-items:center;gap:8px;text-align:left}
+  .recog-trigger:active{border-color:var(--red);background:#fff}
+  .recog-trigger .txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .recog-trigger .go{flex:none;color:var(--red);font-size:12px;font-weight:600}
+  /* 快速识别弹层：长文本用多行输入 */
+  .recog-body{padding:12px 14px 0}
+  .recog-body textarea{display:block;width:100%;min-height:112px;box-sizing:border-box;resize:none;
+    border:1px solid var(--line2);border-radius:var(--radius);padding:9px 10px;
+    font-size:13px;line-height:1.6;color:var(--ink);font-family:inherit;background:#fff}
+  .recog-body textarea:focus{outline:0;border-color:var(--red)}
+  .recog-tip{font-size:11.5px;color:var(--ink3);line-height:1.7;padding:8px 0 0}
+  .ml-sum{display:flex;justify-content:space-between;align-items:center;
+    padding:10px 0 2px;font-size:12px;color:var(--ink2)}
+  .ml-sum b{font-size:14px;color:var(--red-deep)}
+  .op{color:var(--red);border:0;background:none;font-size:12px;padding:0;white-space:nowrap}
+  .tl{padding:4px 0}
+  .tl .ti{display:flex;gap:8px;padding:5px 0;font-size:12px;color:var(--ink2)}
+  .tl .ti .dot{width:7px;height:7px;border-radius:50%;background:#C8CDD3;flex:0 0 auto;margin-top:8px}
+  .tl .ti.ok .dot{background:var(--green)} .tl .ti.bad .dot{background:var(--brick)} .tl .ti.hot .dot{background:var(--orange)}
+  .tl .ti .tt{font-family:var(--num);color:var(--ink3);flex:0 0 62px;font-size:12px}
+  .warnbox{background:#FDF3E9;border:1px solid #F0D9BC;border-radius:var(--radius);padding:8px 10px;font-size:12px;color:#9A6516;line-height:1.7}
+  .badbox{background:#F9EEEB;border:1px solid #EBD4CD;border-radius:var(--radius);padding:8px 10px;font-size:12px;color:var(--brick);line-height:1.7}
+  .footbar{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:8px 12px;display:flex;gap:8px;margin:12px -12px -26px}
+  .footbar .btn{flex:1;min-width:0;padding:0 8px}
+  .file{padding:8px 0;font-size:12px;color:var(--ink2);display:flex;justify-content:space-between;gap:8px}
+  .file .rn{color:var(--gold);background:var(--gold-soft);padding:0 5px;border-radius:3px;font-size:12px}
+
+  /* ===== 弹层 / toast ===== */
+  .mask{position:absolute;inset:0;background:rgba(0,0,0,.42);z-index:50;display:flex;align-items:flex-end}
+  .sheet{width:100%;background:#fff;border-radius:14px 14px 0 0;max-height:82%;overflow-y:auto;padding-bottom:14px}
+  .sheet .sh{display:flex;justify-content:space-between;align-items:center;padding:13px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff}
+  .sheet .sh b{font-size:15px}
+  .sheet .sh .x{border:0;background:none;font-size:17px;color:var(--ink3)}
+  .sheet .sb{padding:12px 14px}
+  .sheet .sf{padding:12px 14px 0;display:flex;gap:8px}
+  .sheet .sf .btn{flex:1}
+  .toast{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);background:rgba(38,38,38,.94);color:#fff;font-size:12px;
+    padding:8px 15px;border-radius:var(--radius);max-width:84%;text-align:center;z-index:99;opacity:0;pointer-events:none;transition:opacity var(--dur) ease}
+  .toast.on{opacity:1}
+  .pickrow{display:flex;align-items:center;gap:8px;padding:8px 4px;border-bottom:1px solid var(--line);font-size:12px}
+  .pickrow input{width:15px;height:15px;accent-color:var(--red)}
+  /* 常用联系人弹层：勾选列表 */
+  .ct-list{max-height:42vh;overflow:auto;-webkit-overflow-scrolling:touch}
+  .ct-row{display:flex;align-items:flex-start;gap:8px;padding:9px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+  .ct-row:last-child{border-bottom:0}
+  .ct-row input{margin-top:2px;flex:0 0 auto;width:15px;height:15px;accent-color:var(--red)}
+  .ct-b{flex:1;min-width:0}
+  .ct-b b{font-size:13.5px;font-weight:600}
+  .ct-b .tiny{display:block;margin-top:3px;word-break:break-all}
+  /* 常用提货信息 · 管理页列表（不内滚，随页面滚动） */
+  .cm-list{display:block}
+  .cm-item{padding:12px 0;border-bottom:1px solid var(--line)}
+  .cm-item:last-child{border-bottom:0}
+  .cm-item.on{background:var(--red-soft);border-radius:8px;padding:12px 10px;margin:0 -10px;border-bottom-color:transparent}
+  .cm-h{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .cm-h b{font-size:14.5px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cm-ops{display:flex;gap:14px;flex:0 0 auto}
+  .cm-ops button{border:0;background:none;font-size:12.5px;color:var(--ink2);padding:2px 0}
+  .cm-ops button.rm{color:var(--brick)}
+  .cm-sub{margin-top:5px;font-size:12.5px;color:var(--ink2);line-height:1.55;word-break:break-all}
+  .cm-sub.tel{font-size:13.5px;color:var(--ink);letter-spacing:.2px;margin-top:4px}
+  .cm-sub .k{display:inline-block;min-width:32px;color:var(--ink3);margin-right:4px}
+  /* 常用信息弹层：联系人 / 提货信息两页签 */
+  .segtab{display:flex;gap:6px;margin:0 0 8px}
+  .segtab button{flex:1;height:30px;border:1px solid var(--line2);background:#fff;border-radius:8px;
+    font-size:12.5px;color:var(--ink2)}
+  .segtab button.on{border-color:var(--red);background:var(--red-soft);color:var(--red);font-weight:600}
+  .pickrow .pn{font-family:var(--num);font-weight:600}
+  .pickrow .pa{flex:1;color:var(--ink3);font-size:12px}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span class="sb-r"><span>信号</span><span>WiFi</span><span class="battery"></span></span></div>
+    <div class="navbar" id="navbar"></div>
+    <div class="pull-tip" id="pullTip"><span class="sp"></span><span id="pullTxt">下拉刷新</span></div>
+    <div class="body" id="body"></div>
+    <div class="tabbar" id="tabbar"></div>
+    <div id="sheetHost"></div>
+    <div class="toast" id="toast"></div>
+  </div>
+</div>
+<button class="fs-btn" id="fsBtn" aria-label="全屏" title="全屏">
+  <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+</button>
+
+<script>
+/* ================= 数据（与网页原型同口径的演示数据） ================= */
+var CONTRACTS=[
+  {no:'HT2609-0118',sign:'2026-09-02',supplier:'中粮贸易（上海）有限公司',buyer:'厦门象屿农产有限公司',follow:'陈立群 13701662210',
+   goods:[{name:'豆粕 M2609',spec:'粗蛋白≥43%',batch:'B2609-07',pkg:'散装',qty:1800,price:3280,delivered:1200,avail:600,date:'2026-11-30',place:'南通一库'},
+          {name:'豆皮',spec:'散装',batch:'B2609-11',pkg:'散装',qty:200,price:2150,delivered:80,avail:120,date:'2026-11-30',place:'南通一库'}]},
+  {no:'HT2609-0121',sign:'2026-09-08',supplier:'北大荒粮食集团',buyer:'厦门象屿农产有限公司',follow:'刘天成 13904511208',
+   goods:[{name:'玉米 25/26',spec:'容重≥690g/L',batch:'C2609-22',pkg:'散装',qty:5000,price:2380,delivered:2600,avail:1200,date:'2026-12-15',place:'黑龙江嫩江库'}]},
+  {no:'HT2610-0009',sign:'2026-09-18',supplier:'中粮贸易（上海）有限公司',buyer:'厦门象屿农产有限公司',follow:'陈立群 13701662210',
+   goods:[{name:'玉米 25/26',spec:'容重≥690g/L',batch:'C2610-05',pkg:'散装',qty:3000,price:2410,delivered:900,avail:800,date:'2026-12-10',place:'南通一库'}]},
+  {no:'HT2610-0006',sign:'2026-09-26',supplier:'江苏金湖粮油有限公司',buyer:'厦门象屿农产有限公司',follow:'周凯 13505231776',
+   goods:[{name:'小麦 2026',spec:'容重≥750g/L',batch:'W2609-03',pkg:'集装箱',qty:2000,price:2560,delivered:0,avail:2000,date:'2026-12-31',place:'张家港二库'}]},
+  {no:'HT2608-0092',sign:'2026-08-14',supplier:'中粮贸易（上海）有限公司',buyer:'厦门象屿农产有限公司',follow:'陈立群 13701662210',
+   goods:[{name:'豆粕 M2609',spec:'粗蛋白≥43%',batch:'B2608-19',pkg:'散装',qty:1500,price:3240,delivered:1500,avail:0,date:'2026-09-30',place:'南通一库'}]}
+];
+var CM={
+  draft:{t:'草拟',c:'gray'},active:{t:'生效',c:'green'},done:{t:'已完结',c:'green'},
+  rejected:{t:'驳回',c:'brick'},chging:{t:'变更编辑中',c:'orange'},
+  chg:{t:'变更审批中',c:'orange'},chgrej:{t:'变更驳回',c:'brick'}
+};
+var COMMISSIONS=[
+  {id:'WT2610-0036',status:'active',ver:1,type:'自提',out:'部分出仓',recv:'无',goods:'豆粕 M2609、玉米 25/26、小麦 2026',qty:900,shipped:350,received:0,
+   contracts:'HT2609-0118 等 3 份',supplier:'中粮贸易（上海）有限公司',buyer:'厦门象屿农产有限公司',date:'2026-11-11',time:'11-10 08:30',
+   remark:'三个合同拼提，分三车自提至南通/张家港库',place:'南通一库 / 张家港二库',pkg:'散装',assign:'不指定',loop:'否',
+   lines:[{c:'HT2609-0118',n:'豆粕 M2609',s:'粗蛋白≥43%',b:'B2609-07',q:300,p:3280,av:600,d:'2026-11-30'},
+          {c:'HT2610-0009',n:'玉米 25/26',s:'容重≥690g/L',b:'C2610-05',q:400,p:2410,av:800,d:'2026-12-10'},
+          {c:'HT2610-0006',n:'小麦 2026',s:'容重≥750g/L',b:'W2609-03',q:200,p:2560,av:2000,d:'2026-12-31'}],
+   infos:[{n:'王志强',ph:'13851628891',id:'320104199003121234',car:'苏F·6D2K7',trailer:'苏F·T118',q:300,d:'2026-11-10',pl:'南通一库',remark:'首车'},
+          {n:'张师傅',ph:'13800001111',id:'320102198507065678',car:'苏F·8K336',q:400,d:'2026-11-12',pl:'张家港二库'},
+          {n:'李红梅',ph:'13901586642',id:'340104199210238765',car:'皖M·3A8C9',q:200,d:'2026-11-14',pl:'南通一库'}],
+   files:[{n:'提货委托存证-0036.pdf',ev:1}],history:[{t:'11-10 08:10',x:'创建提货委托（自提），明细跨 3 份合同',k:''},{t:'11-10 08:30',x:'提交提货委托，占用可提量 900 吨',k:'ok'},{t:'11-12 15:20',x:'ERP 创建发货单 FHD261112-003，发货 350 吨',k:'hot'}]},
+  {id:'WT2610-0034',status:'draft',ver:2,type:'自提',out:'未出仓',recv:'无',goods:'豆粕 M2609、玉米 25/26',qty:460,shipped:0,received:0,
+   contracts:'HT2609-0118 等 2 份',supplier:'中粮贸易（上海）有限公司',buyer:'厦门象屿农产有限公司',date:'2026-11-09',time:'10-26 09:40',
+   remark:'两个合同拼一车提，分两车走',place:'南通一库 / 张家港二库',pkg:'散装',assign:'不指定',loop:'否',
+   lines:[{c:'HT2609-0118',n:'豆粕 M2609',s:'粗蛋白≥43%',b:'B2609-07',q:200,p:3280,av:600,d:'2026-11-30'},
+          {c:'HT2610-0009',n:'玉米 25/26',s:'容重≥690g/L',b:'C2610-05',q:260,p:2410,av:800,d:'2026-12-10'}],
+   infos:[{n:'王志强',ph:'13851628891',id:'320104199003121234',car:'苏F·6D2K7',q:200,d:'2026-10-24',pl:'南通一库'},
+          {n:'李红梅',ph:'13901586642',id:'340104199210238765',car:'皖M·8K336',q:260,d:'2026-10-26',pl:'张家港二库'}],
+   files:[{n:'提货委托存证-0034.pdf',ev:1}],history:[{t:'10-26 09:10',x:'创建提货委托（自提），明细跨 2 份合同',k:''},{t:'10-26 09:40',x:'保存草稿，占用可提量 460 吨',k:'ok'}]},
+  {id:'WT2610-0031',status:'active',ver:1,type:'自提',out:'部分出仓',recv:'待确认',goods:'玉米 25/26',qty:800,shipped:300,received:0,
+   contracts:'HT2610-0009',supplier:'中粮贸易（上海）有限公司',buyer:'厦门象屿农产有限公司',date:'2026-11-08',time:'10-25 10:30',
+   remark:'安排车辆到港提货',place:'张家港二库',pkg:'散装',assign:'不指定',loop:'否',
+   lines:[{c:'HT2610-0009',n:'玉米 25/26',s:'容重≥690g/L',b:'C2610-05',q:800,p:2410,av:800,d:'2026-12-10'}],
+   infos:[{n:'张师傅',ph:'13800001111',id:'320102198507065678',car:'苏F·6D2K7',q:300,d:'2026-10-28',pl:'张家港二库'}],
+   files:[{n:'提货委托存证-0031.pdf',ev:1}],history:[{t:'10-25 10:05',x:'提交提货委托，占用可提量 800 吨',k:'ok'},{t:'10-28 14:20',x:'ERP 创建发货单 FHD261028-006，发货 300 吨',k:'hot'}]},
+  {id:'WT2610-0028',status:'active',ver:1,type:'配送',out:'已出仓',recv:'确认中',goods:'小麦 2026',qty:500,shipped:500,received:0,
+   contracts:'HT2610-0006',supplier:'江苏金湖粮油有限公司',buyer:'厦门象屿农产有限公司',date:'2026-11-07',time:'10-22 11:10',
+   remark:'配送到厂',place:'南通一库',pkg:'集装箱',assign:'—',loop:'—',
+   lines:[{c:'HT2610-0006',n:'小麦 2026',s:'容重≥750g/L',b:'W2609-03',q:500,p:2560,av:2000,d:'2026-12-31'}],
+   infos:[{n:'李经理',ph:'13900002222',car:'—',q:500,d:'2026-10-26',pl:'南通一库'}],
+   files:[{n:'提货委托存证-0028.pdf',ev:1}],history:[{t:'10-22 11:10',x:'提交提货委托（配送）',k:'ok'},{t:'10-30 09:00',x:'发货 500 吨，出仓完成',k:'ok'}]},
+  {id:'WT2610-0026',status:'chg',ver:3,type:'自提',out:'未出仓',recv:'无',goods:'豆粕 M2609',qty:200,shipped:0,received:0,
+   contracts:'HT2609-0118',supplier:'中粮贸易（上海）有限公司',buyer:'厦门象屿农产有限公司',date:'2026-11-06',time:'10-21 15:35',
+   remark:'变更提货地',place:'南通一库',pkg:'散装',assign:'不指定',loop:'否',
+   lines:[{c:'HT2609-0118',n:'豆粕 M2609',s:'粗蛋白≥43%',b:'B2609-07',q:200,p:3280,av:600,d:'2026-11-30'}],
+   infos:[{n:'王志强',ph:'13851628891',id:'320104199003121234',car:'苏F·3A8C9',q:200,d:'2026-11-02',pl:'南通一库'}],
+   files:[{n:'提货委托存证-0026.pdf',ev:1}],history:[{t:'10-21 15:35',x:'提交提货委托',k:'ok'},{t:'11-04 10:12',x:'提交变更，等待审批',k:'hot'}]},
+  {id:'WT2610-0020',status:'done',ver:1,type:'自提',out:'已出仓',recv:'无',goods:'玉米 25/26',qty:1000,shipped:1000,received:1000,
+   contracts:'HT2609-0121',supplier:'北大荒粮食集团',buyer:'厦门象屿农产有限公司',date:'2026-11-04',time:'10-18 09:20',
+   remark:'',place:'黑龙江嫩江库',pkg:'散装',assign:'指定车队',loop:'—',
+   lines:[{c:'HT2609-0121',n:'玉米 25/26',s:'容重≥690g/L',b:'C2609-22',q:1000,p:2380,av:1200,d:'2026-12-15'}],
+   infos:[{n:'车队-刘',ph:'13700003333',id:'230103198811209012',assignee:'嫩江顺达运输车队',car:'黑A·12345',q:1000,d:'2026-10-20',pl:'黑龙江嫩江库'}],
+   files:[{n:'提货委托存证-0020.pdf',ev:1}],history:[{t:'10-18 09:20',x:'提交提货委托',k:'ok'},{t:'11-04 16:00',x:'发货=提货量，文员完结',k:'ok'}]},
+  {id:'WT2610-0018',status:'rejected',ver:1,type:'转货权',out:'未出仓',recv:'无',goods:'豆皮',qty:120,shipped:0,received:0,
+   contracts:'HT2609-0118',supplier:'中粮贸易（上海）有限公司',buyer:'厦门象屿农产有限公司',date:'2026-11-02',time:'10-16 14:05',
+   remark:'联系人填写有误',place:'—',pkg:'散装',assign:'—',loop:'—',
+   lines:[{c:'HT2609-0118',n:'豆皮',s:'散装',b:'B2609-11',q:120,p:2150,av:120,d:'2026-11-30'}],
+   infos:[{n:'陈经理',ph:'13600004444',car:'—',q:120,d:'2026-10-20',pl:'—'}],
+   files:[],history:[{t:'10-16 14:05',x:'提交提货委托',k:'ok'},{t:'10-17 09:30',x:'象屿驳回：联系人信息有误',k:'bad'}]},
+  {id:'WT2610-0015',status:'chgrej',ver:2,type:'自提',out:'未出仓',recv:'无',goods:'豆粕 M2609',qty:300,shipped:0,received:0,
+   contracts:'HT2609-0118',supplier:'中粮贸易（上海）有限公司',buyer:'厦门象屿农产有限公司',date:'2026-10-30',time:'10-12 08:50',
+   remark:'变更被驳回',place:'南通一库',pkg:'散装',assign:'不指定',loop:'否',
+   lines:[{c:'HT2609-0118',n:'豆粕 M2609',s:'粗蛋白≥43%',b:'B2609-07',q:300,p:3280,av:600,d:'2026-11-30'}],
+   infos:[{n:'王志强',ph:'13851628891',id:'320104199003121234',car:'苏F·6D2K7',q:300,d:'2026-10-18',pl:'南通一库'}],
+   files:[{n:'提货委托存证-0015.pdf',ev:1}],history:[{t:'10-12 08:50',x:'提交提货委托',k:'ok'},{t:'10-28 11:20',x:'变更申请被驳回',k:'bad'}]}
+];
+var RST={ 'wait-cust':{t:'待我确认',c:'red'},'wait-xy':{t:'待象屿确认',c:'orange'},done:{t:'已确认',c:'green'},
+  rejected:{t:'象屿驳回',c:'brick'},returned:{t:'退回象屿',c:'brick'} };
+/* 收货列表分组页签：全部 / 待我处理(待我确认+象屿驳回) / 待象屿确认 */
+var RTAB=[{k:'',t:'全部',st:null},
+  {k:'mine',t:'待我处理',st:['wait-cust','rejected']},
+  {k:'xy',t:'待象屿确认',st:['wait-xy']}];
+var RECEIPTS=[
+  {id:'SHR2610-0107',status:'wait-cust',contract:'HT2609-0118',pick:'WT2610-0031 等 2 笔',ship:'FHD261108-006',goods:'豆粕 M2609',qty:2987.4,
+   seller:'厦门象屿农产有限公司',buyer:'厦门海嘉粮油食品集团有限公司',source:'ERP发起',creator:'象屿ERP',time:'2026-11-08',
+   confirmer:'—',confirmDate:'—',note:'—',initiator:'xy',
+   lines:[{p:'WT2610-0031',d:'2026-10-28',q:2700,s:2700,r:0,cur:2637.4,ship:'FHD261108-006'},
+          {p:'WT2610-0036',d:'2026-11-10',q:350,s:350,r:0,cur:350,ship:'FHD261105-004'}],
+   files:[],history:[{t:'11-08 08:30',x:'象屿 ERP 发起收货确认单',k:''}]},
+  {id:'SHR2610-0095',status:'rejected',contract:'HT2609-0121',pick:'WT2610-0028',ship:'FHD261105-004',goods:'小麦 2026',qty:480,
+   seller:'北大荒粮食集团',buyer:'厦门海嘉粮油食品集团有限公司',source:'门户发起',creator:'张海嘉',time:'2026-11-05',
+   confirmer:'—',confirmDate:'—',note:'实收数量与发货不符，请核对磅单后重新发起',initiator:'cust',
+   lines:[{p:'WT2610-0028',d:'2026-10-26',q:500,s:500,r:0,cur:0,ship:'FHD261105-004'}],
+   files:[{n:'磅单.jpg'},{n:'收货确认单存证-0095.pdf',ev:1}],
+   history:[{t:'11-05 10:10',x:'客户提交收货确认单',k:'ok'},{t:'11-06 09:20',x:'象屿驳回：实收数量与发货不符',k:'bad'},{t:'11-06 09:20',x:'发货数据已释放回提货委托',k:'bad'}]},
+  {id:'SHR2610-0091',status:'returned',contract:'HT2609-0118',pick:'WT2610-0026',ship:'FHD261102-002',goods:'豆粕 M2609',qty:200,
+   seller:'中粮贸易（上海）有限公司',buyer:'厦门海嘉粮油食品集团有限公司',source:'ERP发起',creator:'象屿ERP',time:'2026-11-03',
+   confirmer:'—',confirmDate:'—',note:'司机信息有误，象屿将重新发起',initiator:'xy',
+   lines:[{p:'WT2610-0026',d:'2026-10-30',q:200,s:200,r:0,cur:0,ship:'FHD261102-002'}],
+   files:[],history:[{t:'11-03 13:40',x:'象屿 ERP 发起收货确认单',k:''},{t:'11-04 08:15',x:'客户退回象屿',k:'bad'}]},
+  {id:'SHR2610-0088',status:'done',contract:'HT2610-0009',pick:'WT2610-0020',ship:'FHD261030-001',goods:'玉米 25/26',qty:1000,
+   seller:'北大荒粮食集团',buyer:'厦门海嘉粮油食品集团有限公司',source:'门户发起',creator:'张海嘉',time:'2026-10-31',
+   confirmer:'你（客户门户）',confirmDate:'2026-11-01',note:'—',initiator:'cust',
+   lines:[{p:'WT2610-0020',d:'2026-10-20',q:1000,s:1000,r:1000,cur:1000,ship:'FHD261030-001'}],
+   files:[{n:'收货确认单存证-0088.pdf',ev:1}],history:[{t:'10-31 15:00',x:'客户提交收货确认单',k:'ok'},{t:'11-01 10:30',x:'象屿确认，客户确认签署',k:'ok'}]},
+  {id:'SHR2610-0085',status:'wait-xy',contract:'HT2610-0006',pick:'WT2610-0028',ship:'FHD261028-007',goods:'小麦 2026',qty:320,
+   seller:'江苏金湖粮油有限公司',buyer:'厦门海嘉粮油食品集团有限公司',source:'门户发起',creator:'张海嘉',time:'2026-10-29',
+   confirmer:'—',confirmDate:'—',note:'—',initiator:'cust',
+   lines:[{p:'WT2610-0028',d:'2026-10-26',q:500,s:500,r:180,cur:320,ship:'FHD261028-007'}],
+   files:[{n:'检斤单.pdf'},{n:'收货确认单存证-0085.pdf',ev:1}],
+   history:[{t:'10-29 16:20',x:'客户提交收货确认单，待象屿确认',k:'ok'},{t:'10-29 16:20',x:'生成收货确认单存证',k:'ok'}]}
+];
+var NOTICES=[
+  {t:'【收货确认提醒】收货确认单待您确认',s:'SHR2610-0107「银河8」轮到港，实收 2,987.4 吨 玉米 25/26，请及时确认',d:'2026-11-08',u:1,go:'receipt'},
+  {t:'【发货通知】提货委托已生成发货单',s:'WT2610-0031 已生成 FHD261108-006，请安排车辆到港提货',d:'2026-11-06',u:1,go:'commission'},
+  {t:'【合同提醒】新合同待签订',s:'HT2611-0002 玉米 25/26 已用印完成，请在我的合同中查阅',d:'2026-11-05',u:0,go:'contract'},
+  {t:'【系统通知】门户系统升级公告',s:'11-11 22:00-23:00 系统升级，期间门户暂停访问',d:'2026-11-02',u:0,go:''},
+  {t:'【价格公告】11 月基差公告发布',s:'玉米 / 小麦 11 月基差公告已发布，请至公告栏目查阅',d:'2026-10-28',u:0,go:''}
+];
+
+/* ================= 路由 / 框架 ================= */
+var TABS=[{k:'home',t:'工作台',ico:'<rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/>'},
+  {k:'commission',t:'提货委托',ico:'<path d="M2 4h12M2 8h12M2 12h8"/>'},
+  {k:'contract',t:'我的合同',ico:'<path d="M4 2h5l3 3v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M9 2v3h3M5.5 8.5h5M5.5 11h3"/>'},
+  {k:'receipt',t:'收货确认',ico:'<path d="M8 1.8 2.5 4v4.2c0 3 2.3 5.2 5.5 6 3.2-.8 5.5-3 5.5-6V4L8 1.8z"/><path d="M5.8 8.1 7.3 9.6l3-3.2"/>'},
+  {k:'mine',t:'我的',ico:'<circle cx="8" cy="5" r="2.6"/><path d="M2.8 13.5c.6-2.6 2.6-4 5.2-4s4.6 1.4 5.2 4"/>'}];
+var TITLES={login:'登录',register:'用户注册',home:'我的工作台',commission:'提货委托',contract:'我的合同',receipt:'收货确认',mine:'我的',
+  cdetail:'提货委托详情',rdetail:'收货确认单',newC:'新建提货委托',newR:'发起收货确认',notice:'系统通知',contacts:'常用提货信息',forgot:'忘记密码'};
+var stack=[{p:'login'}];
+var PAGE_SIZE=4;
+var state={cQuery:{id:'',contract:'',type:'',status:'',recv:'',dateFrom:'',dateTo:''},
+  rQuery:{id:'',contract:'',goods:'',pick:'',status:'',from:'',to:''},
+  ctQuery:{no:'',goods:'',supplier:'',from:'',to:'',avail:''},
+  npQuery:{key:'',supplier:'',goods:''},
+  cLimit:PAGE_SIZE,rLimit:PAGE_SIZE,ctLimit:PAGE_SIZE,cTotal:0,rTotal:0,ctTotal:0,ctOpen:{},
+  keepScroll:false,read:{},noticeOnly:false,toastTimer:0};
+function isUnread(n){return !!n.u&&!state.read[n.t]}
+function filterCount(q,keys){var n=0;keys.forEach(function(k){if(q[k]&&String(q[k]).trim())n++});return n}
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function fmt(n){return Number(n||0).toLocaleString('zh-CN',{maximumFractionDigits:1})}
+function money(n){return Number(n||0).toLocaleString('zh-CN',{maximumFractionDigits:0})}
+function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function toast(msg){var t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(state.toastTimer);state.toastTimer=setTimeout(function(){t.classList.remove('on')},1500)}
+function go(p,arg){stack.push({p:p,arg:arg||{}});render()}
+function back(){if(stack.length>1){stack.pop();render()}}
+function tab(k){stack=[{p:k,arg:{}}];render()}
+function cur(){return stack[stack.length-1]}
+function render(){
+  var c=cur(),p=c.p,isTab=TABS.some(function(t){return t.k===p}),isAuth=(p==='login'||p==='register'||p==='forgot');
+  var nb=$('navbar'),tb=$('tabbar'),bd=$('body');
+  nb.innerHTML=(stack.length>1&&(!isAuth||p==='register'||p==='forgot')?'<button class="back" onclick="back()">‹</button>':'')+
+    '<span>'+esc(TITLES[p]||'贸易自助门户')+'</span>'+(isAuth?'':'<span class="caps"><span>•••</span><span>◎</span></span>');
+  tb.style.display=isTab?'flex':'none';
+  if(isTab){tb.innerHTML=TABS.map(function(t){var badge=(t.k==='receipt'?'<span class="badge">1</span>':'');
+    return '<button class="tab'+(t.k===p?' on':'')+'" onclick="tab(\''+t.k+'\')"><svg viewBox="0 0 16 16">'+t.ico+'</svg>'+badge+'<span>'+t.t+'</span></button>'}).join('')}
+  var html='';
+  if(p==='login')html=vLogin();else if(p==='register')html=vRegister(c.arg.step||1);
+  else if(p==='forgot')html=vForgot(c.arg.step||1);
+  else if(p==='home')html=vHome();else if(p==='commission')html=vCommissionList();
+  else if(p==='cdetail')html=vCommissionDetail(c.arg.id);else if(p==='contract')html=vContract();
+  else if(p==='receipt')html=vReceiptList();else if(p==='rdetail')html=vReceiptDetail(c.arg.id);
+  else if(p==='newC')html=vNewCommission();else if(p==='newR')html=vNewReceipt();
+  else if(p==='mine')html=vMine();else if(p==='notice')html=vNotice();
+  else if(p==='contacts')html=vContacts();
+  var keep=state.keepScroll,st=bd.scrollTop;
+  bd.innerHTML=html;bd.scrollTop=keep?st:0;state.keepScroll=false;
+  if(p==='newC')ncStep(NC.step||1);              /* 回到新建页时恢复所在步骤 */
+  if(p==='newR')nrOverToggle(true);              /* 收货确认单：默认只看未收完的委托 */
+  if(p==='contacts')ncRenderContacts();
+  capsRefresh();
+  pullPlace();                                   /* 导航栏/外壳尺寸变化后重新贴合 */
+}
+/* ================= 少选项字段：平铺胶囊（编辑委托表单） =================
+   原生 select 保留为唯一取值源，选项数 ≤ 3 时隐藏并渲染同排胶囊 */
+function capsRefresh(){
+  var sels=document.querySelectorAll('#nc2 select');
+  [].forEach.call(sels,function(sel){
+    var real=[].filter.call(sel.options,function(o){return o.value!=='';});
+    var box=sel.__caps;                            // 胶囊容器引用，避免重复插入
+    if(real.length===0||real.length>3){            // 选项偏多：保持下拉
+      sel.classList.remove('cap-src');
+      if(box){if(box.parentNode)box.parentNode.removeChild(box);sel.__caps=null;}
+      return;
+    }
+    sel.classList.add('cap-src');
+    if(!box){
+      box=document.createElement('div');
+      box.className='captabs';
+      sel.parentNode.insertBefore(box,sel.nextSibling);
+      sel.__caps=box;
+    }
+    var cur=sel.value;
+    box.innerHTML=real.map(function(o){
+      var dis=o.disabled||sel.disabled;
+      return '<button type="button" class="cap'+(o.value===cur?' on':'')+'"'+(dis?' disabled':'')+
+        ' data-for="'+sel.id+'" data-v="'+esc(o.value)+'">'+esc(o.text)+'</button>';
+    }).join('');
+  });
+}
+document.addEventListener('click',function(e){
+  var b=e.target.closest?e.target.closest('.captabs .cap'):null;
+  if(!b||b.disabled)return;
+  var sel=$(b.getAttribute('data-for'));
+  if(!sel)return;
+  e.preventDefault();e.stopPropagation();
+  sel.value=b.getAttribute('data-v');
+  var ev;
+  try{ev=new Event('change',{bubbles:true});}catch(_){ev=document.createEvent('HTMLEvents');ev.initEvent('change',true,false);}
+  sel.dispatchEvent(ev);
+  capsRefresh();
+},false);
+
+function onListScroll(){
+  var bd=$('body'),p=cur&&cur().p;
+  if(p!=='commission'&&p!=='receipt'&&p!=='contract')return;
+  if(bd.scrollTop+bd.clientHeight<bd.scrollHeight-30)return;
+  var key=p==='commission'?'cLimit':(p==='receipt'?'rLimit':'ctLimit');
+  var total=p==='commission'?COMMISSIONS.length:(p==='receipt'?RECEIPTS.length:state.ctTotal);
+  if(state[key]>=total)return;
+  state[key]=Math.min(state[key]+PAGE_SIZE,total);
+  state.keepScroll=true;render();
+}
+
+/* ============ 下拉刷新（列表 / 下单页通用） ============ */
+var PULL={y0:0,dy:0,on:false,busy:false,el:null,txt:null};
+function pullPlace(){
+  if(!PULL.el)return;
+  var ph=PULL.el.parentNode,nb=$('navbar');
+  if(!ph||!nb)return;
+  var a=ph.getBoundingClientRect(),b=nb.getBoundingClientRect();
+  /* a 是边框盒，绝对定位的包含块是内边距盒，需扣掉外壳上边框，否则会多算 9px 露一条浅色缝 */
+  PULL.el.style.top=(b.bottom-a.top-(ph.clientTop||0)-1)+'px'
+}
+function pullInit(){
+  var tip=$('pullTip'),bd=$('body'),ph=tip&&tip.parentNode,nb=$('navbar');
+  if(!tip||!bd||!ph||!nb)return;
+  PULL.el=tip;PULL.txt=$('pullTxt');
+  pullPlace();window.addEventListener('resize',pullPlace);
+  bd.addEventListener('touchstart',function(e){
+    if(PULL.busy||bd.scrollTop>0)return;
+    PULL.on=true;PULL.y0=e.touches[0].clientY;PULL.dy=0;
+  },{passive:true});
+  bd.addEventListener('touchmove',function(e){
+    if(!PULL.on||PULL.busy)return;
+    var dy=e.touches[0].clientY-PULL.y0;
+    if(dy<=0||bd.scrollTop>0){PULL.on=false;pullReset();return}
+    PULL.dy=Math.min(dy*0.5,72);                      /* 阻尼：手指位移减半 */
+    pullPaint(PULL.dy);
+  },{passive:true});
+  bd.addEventListener('touchend',function(){
+    if(!PULL.on||PULL.busy)return;
+    PULL.on=false;
+    if(PULL.dy>=54)pullRefresh();else pullReset();
+  });
+}
+function pullPaint(dy){
+  if(!PULL.el)return;
+  PULL.el.classList.add('on');
+  PULL.el.style.transform='translateY('+(dy/72*100-100)+'%)';
+  PULL.txt.textContent=dy>=54?'松开刷新':'下拉刷新';
+}
+function pullReset(){
+  if(!PULL.el)return;
+  PULL.el.classList.remove('on','loading');
+  PULL.el.style.transform='translateY(-100%)';
+  PULL.txt.textContent='下拉刷新';PULL.dy=0;
+}
+function pullRefresh(){
+  if(!PULL.el)return;
+  PULL.busy=true;
+  PULL.el.classList.add('on','loading');
+  PULL.el.style.transform='translateY(0)';
+  PULL.txt.textContent='刷新中…';
+  setTimeout(function(){
+    render();                                         /* 重新拉取当前页数据 */
+    PULL.el.classList.remove('loading');
+    PULL.txt.textContent='已刷新';
+    setTimeout(function(){PULL.busy=false;pullReset()},450);
+  },600);
+}
+pullInit();
+
+/* ================= 登录 ================= */
+var WX_ICO='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 3C5.2 3 2 5.7 2 9.1c0 1.9 1.1 3.6 2.8 4.7l-.7 2.1 2.5-1.3c.7.2 1.5.3 2.3.3h.5a5.6 5.6 0 0 1-.2-1.5c0-3.3 3.2-6 7.1-6h.6C16 4.6 12.9 3 9.2 3Zm-2.6 3.1a.9.9 0 1 1 0 1.8.9.9 0 0 1 0-1.8Zm5.2 0a.9.9 0 1 1 0 1.8.9.9 0 0 1 0-1.8Z"/><path d="M22 13.4c0-2.8-2.8-5.1-6.2-5.1s-6.2 2.3-6.2 5.1 2.8 5.1 6.2 5.1c.7 0 1.4-.1 2-.3l2.1 1.1-.6-1.7c1.7-1 2.7-2.5 2.7-4.2Zm-8.3-1.5a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6Zm4.2 0a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6Z"/></svg>';
+var WX_PHONE='13800008891';   // 演示用已绑定手机号
+/* 账号与绑定手机号（演示数据）：忘记密码时据此校验是否匹配 */
+var ACC_PHONE={'张海嘉':'13800008891','C000128':'13800008891','P000031':'13901586642'};
+function maskPhone(p){return String(p).replace(/^(\d{3})\d{4}(\d{4})$/,'$1****$2')}
+function vLogin(){return '<div class="auth">'+
+ '<div class="auth-logo"><div class="mark">象</div><b>贸易自助门户</b><p>农产品大宗贸易 · 客户自助服务</p></div>'+
+ '<div class="auth-box">'+
+  '<div class="fld"><label>账号</label><input id="lgU" placeholder="支持账号和手机号" value="张海嘉"></div>'+
+  '<div class="fld"><label>登录密码</label><input id="lgP" type="password" placeholder="请输入登录密码" value="12345678"></div>'+
+  '<div class="fld"><label>验证码</label><input id="lgC" maxlength="4" placeholder="请输入验证码" style="flex:1"><span class="codebtn" onclick="toast(\'演示验证码：任意4位\')">获取验证码</span></div>'+
+  '<div class="checkline"><input type="checkbox" id="lgR" checked>记住帐号　<input type="checkbox" id="lgPw">记住密码</div>'+
+  '<div class="checkline"><input type="checkbox" id="lgA" checked>我同意《象屿云供应链用户服务协议》</div>'+
+  '<div style="padding:6px 0 10px"><button class="btn primary block" onclick="doLogin()">登 录</button></div>'+
+ '</div>'+
+ '<div class="auth-links"><a onclick="go(\'forgot\',{step:1})">忘记密码</a><a onclick="go(\'register\')">用户注册</a></div>'+
+ '<div class="auth-quick">'+
+  '<div class="auth-or"><span>其他登录方式</span></div>'+
+  '<button class="wxlogin" onclick="wxQuickLogin()">'+WX_ICO+'<span>微信一键登录</span></button>'+
+  '<div class="auth-hint">已绑定手机号 '+maskPhone(WX_PHONE)+'，可免密快速登录</div>'+
+ '</div>'+
+ '<div class="auth-foot">演示原型 · 点击登录即可进入工作台</div></div>'}
+function doLogin(){
+  var u=($('lgU')||{}).value||'',p=($('lgP')||{}).value||'',a=$('lgA');
+  u=u.trim();
+  if(!u){toast('请输入账号或手机号');return}
+  var isPhone=/^1\d{10}$/.test(u),isNum=/^\d+$/.test(u);
+  if(isNum&&!isPhone){toast('手机号格式不正确，请检查后重试');return}
+  if(!p){toast('请输入登录密码');return}
+  if(a&&!a.checked){toast('请先阅读并同意《象屿云供应链用户服务协议》');return}
+  stack=[{p:'home',arg:{}}];render();
+  toast((isPhone?'手机号':'账号')+'登录成功，欢迎回来');
+}
+/* 微信一键登录：模拟 wx.login + getPhoneNumber 授权流程 */
+function wxQuickLogin(){
+  var a=$('lgA');
+  if(a&&!a.checked){toast('请先阅读并同意《象屿云供应链用户服务协议》');return}
+  $('sheetHost').innerHTML='<div class="mask center" onclick="closeSheet()">'+
+   '<div class="wx-auth" onclick="event.stopPropagation()">'+
+    '<div class="wx-auth-h">象屿云供应链</div>'+
+    '<div class="wx-auth-t">申请获取你的手机号</div>'+
+    '<div class="wx-auth-p">'+maskPhone(WX_PHONE)+'</div>'+
+    '<div class="wx-auth-note">授权后将以该手机号登录，未注册手机号将自动创建账号</div>'+
+    '<div class="wx-auth-f">'+
+     '<button class="wx-btn" onclick="closeSheet()">拒绝</button>'+
+     '<button class="wx-btn yes" id="wxAllow" onclick="wxAllowLogin()">允许</button></div>'+
+   '</div></div>';
+}
+function wxAllowLogin(){
+  var b=$('wxAllow');
+  if(b){b.disabled=true;b.textContent='登录中…'}
+  setTimeout(function(){
+    closeSheet();
+    stack=[{p:'home',arg:{}}];render();
+    toast('微信登录成功，欢迎回来');
+  },700);
+}
+
+/* ================= 注册（三步，与网页版一致） ================= */
+function vRegister(step){
+  var h='<div class="steps">'+
+   '<span class="st '+(step===1?'on':'done')+'"><i>'+(step>1?'✓':'1')+'</i>填写注册信息</span><span class="ln"></span>'+
+   '<span class="st '+(step===2?'on':(step>2?'done':''))+'"><i>'+(step>2?'✓':'2')+'</i>上传注册材料</span><span class="ln"></span>'+
+   '<span class="st '+(step===3?'on':'')+'"><i>3</i>完成</span></div><div class="pg">';
+  if(step===1){
+    h+='<div class="form">'+
+     '<div class="fld"><label>企业类型<span class="req">*</span></label><select id="rgType" onchange="rgTypeChange()"><option value="10">企业</option><option value="20">个人</option></select></div>'+
+     '<div class="fld"><label>申请抬头<span class="req">*</span></label><select id="rgHead"><option>厦门象屿农产有限公司</option><option>黑龙江象屿农业物产有限公司</option></select></div>'+
+     fld('注册代码','rgCode','请输入注册代码')+
+     '<div class="fld"><label>密码<span class="req">*</span></label><input id="rgPwd" type="password" placeholder="8~16 位，含大小写字母与数字"></div>'+
+     fld('客商','rgCompany','请输入公司全称')+
+     '<div class="fld"><label>授权类型<span class="req">*</span></label><select id="rgAuth" onchange="rgAuthChange()"><option value="1">长期</option><option value="2">固定</option></select></div>'+
+     '<div class="fld"><label>手机号<span class="req">*</span></label><input id="rgPhone" maxlength="11" placeholder="11 位手机号"></div>'+
+     '<div class="fld"><label>确认密码<span class="req">*</span></label><input id="rgPwd2" type="password" placeholder="再次输入密码"></div>'+
+     '<div class="fld"><label id="rgCreditLb">统一社会信用代码<span class="req">*</span></label><input id="rgCredit" placeholder="请输入统一社会信用代码"></div>'+
+     '<div class="fld" id="rgStartWrap" hidden><label>授权开始时间<span class="req">*</span></label><input id="rgStart" type="date"></div>'+
+     '<div class="fld"><label>验证码<span class="req">*</span></label><input id="rgCode2" style="flex:1"><span class="codebtn" onclick="toast(\'验证码已发送\')">获取验证码</span></div>'+
+     '</div>'+
+     '<div style="padding:6px 2px"><button class="btn primary block" onclick="rgNext(2)">下一步</button></div>';
+  }else if(step===2){
+    h+='<div class="card card-pad">'+
+     '<div class="fld"><label>授权委托书<span class="req">*</span></label><div class="static txt-red" onclick="toast(\'演示：选择文件\')">＋ 上传《客户授权委托书》</div></div>'+
+     '<div class="fld"><label>营业执照</label><div class="static" onclick="toast(\'演示：选择文件\')">＋ 上传营业执照</div></div>'+
+     '<div class="fld"><label>开户证明</label><div class="static" onclick="toast(\'演示：选择文件\')">＋ 上传开户证明</div></div>'+
+     '<div class="fld"><label>法人身份证</label><div class="static" onclick="toast(\'演示：选择文件\')">＋ 上传法人身份证</div></div>'+
+     '<div class="checkline"><input type="checkbox" id="rgAgree" checked>我已阅读并同意《用户服务协议》</div>'+
+     '</div>'+
+     '<div class="btn-row" style="padding:4px 2px"><button class="btn" onclick="go(\'register\',{step:1})">上一步</button><button class="btn primary" onclick="rgNext(3)">提交</button></div>';
+  }else{
+    h+='<div class="card card-pad" style="text-align:center;padding:32px 16px">'+
+     '<div style="width:52px;height:52px;border-radius:50%;background:#EBF5E6;color:var(--green);font-size:22px;display:flex;align-items:center;justify-content:center;margin:0 auto 12px">✓</div>'+
+     '<div style="font-size:17px;font-weight:700">提交成功</div>'+
+     '<div class="muted" style="font-size:12px;margin-top:6px">材料已提交审批，结果与账号信息将通过短信通知</div>'+
+     '<div style="text-align:left;margin-top:14px;background:var(--paper);border-radius:10px;padding:10px 12px">'+
+      '<div style="font-size:12px;font-weight:600;margin-bottom:4px">账号说明</div>'+
+      '<div class="tiny muted" style="line-height:1.65">无需自行填写账号。审批通过后由系统自动创建，并以短信告知：<br>'+
+      '企业账号：C 开头 + 6 位序列号（如 C000128）<br>个人账号：P 开头 + 6 位序列号（如 P000031）</div></div>'+
+     '<div style="padding:6px 0 0"><button class="btn primary block" onclick="stack=[{p:\'login\'}];render()">返回登录页</button></div></div>';
+  }
+  return h+'</div>';
+}
+
+/* ================= 忘记密码（手机号验证 → 设置新密码 → 完成） ================= */
+function vForgot(step){
+  var h='<div class="steps">'+
+   '<span class="st '+(step===1?'on':'done')+'"><i>'+(step>1?'✓':'1')+'</i>验证手机号</span><span class="ln"></span>'+
+   '<span class="st '+(step===2?'on':(step>2?'done':''))+'"><i>'+(step>2?'✓':'2')+'</i>设置新密码</span><span class="ln"></span>'+
+   '<span class="st '+(step===3?'on':'')+'"><i>3</i>完成</span></div><div class="pg">';
+  if(step===1){
+    h+='<div class="form">'+
+     '<div class="fld"><label>账号<span class="req">*</span></label><input id="fgUser" placeholder="请输入账号" value="张海嘉"></div>'+
+     '<div class="fld"><label>绑定手机号<span class="req">*</span></label><input id="fgPhone" maxlength="11" placeholder="注册时绑定的手机号" value="'+WX_PHONE+'"></div>'+
+     '<div class="fld"><label>短信验证码<span class="req">*</span></label>'+
+      '<input id="fgCode" maxlength="6" style="flex:1" placeholder="6 位验证码">'+
+      '<span class="codebtn" id="fgCodeBtn" onclick="fgSendCode()">获取验证码</span></div>'+
+     '</div>'+
+     '<div class="tiny muted" style="padding:2px 4px 10px;line-height:1.6">手机号需与该账号绑定的号码一致，不一致时不支持自助重置。手机号已变更请联系客服修改绑定。</div>'+
+     '<div style="padding:6px 2px"><button class="btn primary block" onclick="fgNext(2)">下一步</button></div>';
+  }else if(step===2){
+    h+='<div class="form">'+
+     '<div class="fld"><label>新密码<span class="req">*</span></label><input id="fgPwd" type="password" placeholder="8~16 位，含字母与数字"></div>'+
+     '<div class="fld"><label>确认新密码<span class="req">*</span></label><input id="fgPwd2" type="password" placeholder="再次输入新密码"></div>'+
+     '</div>'+
+     '<div class="tiny muted" style="padding:2px 4px 10px;line-height:1.6">修改成功后其他设备的登录状态将失效，请使用新密码重新登录。</div>'+
+     '<div class="btn-row" style="padding:4px 2px"><button class="btn" onclick="fgGo(1)">上一步</button>'+
+      '<button class="btn primary" onclick="fgNext(3)">确认修改</button></div>';
+  }else{
+    h+='<div class="card card-pad" style="text-align:center;padding:32px 16px">'+
+     '<div style="width:52px;height:52px;border-radius:50%;background:#EBF5E6;color:var(--green);font-size:22px;display:flex;align-items:center;justify-content:center;margin:0 auto 12px">✓</div>'+
+     '<div style="font-size:17px;font-weight:700">密码已重置</div>'+
+     '<div class="muted" style="font-size:12px;margin-top:6px">请使用新密码重新登录</div>'+
+     '<div style="padding:14px 0 0"><button class="btn primary block" onclick="stack=[{p:\'login\'}];render()">返回登录</button></div></div>';
+  }
+  return h+'</div>'}
+/* 账号与绑定手机号是否匹配：不匹配不允许发送验证码，也不允许进入下一步 */
+function fgAccountCheck(){
+  var u=($('fgUser')?$('fgUser').value.trim():''),ph=($('fgPhone')?$('fgPhone').value.trim():'');
+  if(!u)return {ok:false,msg:'请输入账号'};
+  if(!/^1\d{10}$/.test(ph))return {ok:false,msg:'请输入正确的 11 位手机号'};
+  var bind=ACC_PHONE[u];
+  if(!bind)return {ok:false,msg:'账号不存在，请核对后重试'};
+  if(bind!==ph)return {ok:false,msg:'账号与手机号不匹配，不支持自助重置密码，请联系客服'};
+  return {ok:true,bind:bind}}
+/* 步骤间替换栈顶，返回一次即回到登录页 */
+function fgGo(step){
+  var top=stack[stack.length-1];
+  if(top&&top.p==='forgot'){stack[stack.length-1]={p:'forgot',arg:{step:step}}}
+  else{stack.push({p:'forgot',arg:{step:step}})}
+  render()}
+function fgNext(step){
+  if(step===2){
+    var ck=fgAccountCheck(),cd=($('fgCode')?$('fgCode').value:'').trim();
+    if(!ck.ok){toast(ck.msg);return}
+    if(!/^\d{6}$/.test(cd)){toast('请输入 6 位短信验证码');return}
+    fgGo(2);return}
+  if(step===3){
+    var p=$('fgPwd').value,p2=$('fgPwd2').value;
+    if(p.length<8||p.length>16){toast('密码需为 8~16 位');return}
+    if(!/[A-Za-z]/.test(p)||!/\d/.test(p)){toast('密码需同时包含字母与数字');return}
+    if(p!==p2){toast('两次输入的密码不一致');return}
+    fgGo(3);
+    toast('密码已重置，请用新密码登录')}}
+function fgSendCode(){
+  var ck=fgAccountCheck();
+  if(!ck.ok){toast(ck.msg);return}
+  var b=$('fgCodeBtn');if(!b||b.dataset.on==='1')return;
+  b.dataset.on='1';
+  var n=60;b.textContent=n+'s 后重发';
+  var t=setInterval(function(){
+    n--;
+    var el=$('fgCodeBtn');
+    if(!el){clearInterval(t);return}
+    if(n<=0){clearInterval(t);el.dataset.on='0';el.textContent='重新获取'}
+    else el.textContent=n+'s 后重发'},1000);
+  toast('验证码已发送至 '+maskPhone(ck.bind)+'（演示：任意 6 位）')}
+function fld(label,id,ph){return '<div class="fld"><label>'+label+'<span class="req">*</span></label><input id="'+id+'" placeholder="'+ph+'"></div>'}
+function rgTypeChange(){var v=$('rgType').value;$('rgCreditLb').innerHTML=(v==='20'?'身份证号':'统一社会信用代码')+'<span class="req">*</span>';
+  $('rgCredit').placeholder=v==='20'?'请输入身份证号':'请输入统一社会信用代码'}
+function rgAuthChange(){$('rgStartWrap').hidden=$('rgAuth').value!=='2'}
+function rgNext(step){if(step===2){if(!$('rgPwd').value||!$('rgCompany').value||!$('rgPhone').value){toast('请填写完整注册信息');return}}
+  go('register',{step:step})}
+
+/* ================= 工作台 ================= */
+function vHome(){
+  var unread=NOTICES.filter(isUnread).length;
+  var pendC=COMMISSIONS.filter(function(d){return d.status==='draft'||d.status==='rejected'||d.status==='chg'}).length;
+  var pendR=RECEIPTS.filter(function(r){return r.status==='wait-cust'}).length;
+  var latest=NOTICES.filter(isUnread)[0]||NOTICES[0];
+  return '<div class="pg">'+
+ '<div class="hero">'+
+  '<div class="brand"><div class="slogan">象屿云供应链 <em>| 与你同行</em></div>'+
+   '<span class="en">SUPPLY CHAIN</span><span class="more" onclick="toast(\'演示：更多\')">•••</span></div>'+
+  '<div class="hrow"><div class="hsearch" onclick="toast(\'演示：全局搜索\')">搜索合同 / 提货单 / 收货单</div>'+
+   '<div class="bell" onclick="go(\'notice\')">'+
+    '<svg viewBox="0 0 16 16"><path d="M8 2a3.5 3.5 0 0 0-3.5 3.5c0 3-1 4-1.5 4.5h10c-.5-.5-1.5-1.5-1.5-4.5A3.5 3.5 0 0 0 8 2z"/><path d="M6.5 12a1.5 1.5 0 0 0 3 0"/></svg></div></div>'+
+ '</div>'+
+ '<div class="nbar" onclick="go(\'notice\')">'+
+  '<span class="rdot"></span><span class="tag">公告</span><span class="txt">'+esc(latest.s)+'</span><span class="arw">›</span></div>'+
+  '<div class="quick">'+
+    qi('q1','<path d="M2.5 5h7v7h-7z"/><path d="M9.5 7h2l2 2v3h-4z"/><circle cx="4.5" cy="13" r="1.4"/><circle cx="11" cy="13" r="1.4"/>','提货委托','','',"go('commission')")+
+    qi('q2','<path d="M8 1.8 2.5 4v4.2c0 3 2.3 5.2 5.5 6 3.2-.8 5.5-3 5.5-6V4L8 1.8z"/><path d="M5.8 8.1 7.3 9.6l3-3.2"/>','收货确认','','',"go('receipt')")+
+    qi('q3','<path d="M4 2h5l3 3v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M9 2v3h3M5.5 8.5h5M5.5 11h3"/>','我的合同','','',"go('contract')")+
+    qi('q4','<path d="M2 5l6-3 6 3v6l-6 3-6-3z"/><path d="M2 5l6 3 6-3M8 8v6"/>','我的库存','','',"toast('演示：我的库存')")+
+    qi('q5','<path d="M3 2h10v12l-2-1-2 1-2-1-2 1-2-1z"/><path d="M5.5 6h5M5.5 9h5"/>','发票查询','','',"toast('演示：发票查询')")+
+    qi('q6','<circle cx="8" cy="8" r="6"/><path d="M5.5 6h5M5.5 9h5M8 5.2v7"/>','资金账户','','',"toast('演示：资金账户')")+
+  '</div>'+
+ '<div class="sec-title">工作台 <span class="upd">今日更新</span></div>'+
+ '<div class="task-grid">'+
+  task('执行中合同',CONTRACTS.length,'笔',"go('contract')")+
+  task('待处理提货委托',pendC,'笔',"go('commission')")+
+  task('待确认收货',pendR,'笔',"go('receipt')")+
+  task('未读通知',unread,'条',"go('notice')")+
+ '</div>'+
+ '<section class="sec" style="margin-top:14px"><div class="sec-h"><h3 class="bar">提货单</h3><button class="more" onclick="go(\'commission\')">全部提货单 ›</button></div>'+
+  COMMISSIONS.slice(0,1).map(function(d){
+   var pct=Math.min(100,Math.round((d.shipped||0)/(d.qty||1)*100)),l=d.lines[0]||{};
+   var wh=(d.infos&&d.infos[0]&&d.infos[0].pl)||d.place||'—';
+   return '<div class="pick-card" onclick="go(\'cdetail\',{id:\''+d.id+'\'})">'+
+    '<div class="pcTop"><span class="no">'+d.id+'<small>'+esc((d.goods||'').split('、')[0])+'</small></span>'+
+     '<span class="tag '+CM[d.status].c+'">'+CM[d.status].t+'</span></div>'+
+    '<div class="pcSub">'+esc(d.supplier)+' · '+d.date+'</div>'+
+    '<div class="pcShip"><span>已提 <b>'+fmt(d.shipped||0)+'</b> 吨</span><span>'+pct+'%</span></div>'+
+    '<div class="bar"><i style="width:'+pct+'%"></i></div>'+
+    '<div class="pcGrid"><div><span>规格</span><b>'+esc(l.n||'—')+'</b></div>'+
+     '<div><span>仓库</span><b>'+esc(wh)+'</b></div>'+
+     '<div><span>剩余</span><b>'+fmt((d.qty||0)-(d.shipped||0))+' 吨</b></div></div></div>'
+  }).join('')+'</section>'+
+ '<section class="sec"><div class="sec-h"><h3>收货确认</h3><button class="more" onclick="go(\'receipt\')">全部确认单 →</button></div><div class="card">'+
+  RECEIPTS.slice(0,3).map(function(r){return '<div class="mini-item" onclick="go(\'rdetail\',{id:\''+r.id+'\'})"><div class="top"><span class="no">'+r.id+'</span>'+
+   '<span class="tag '+RST[r.status].c+'">'+RST[r.status].t+'</span></div><div class="sub">'+esc(r.goods)+' · '+r.time+' · '+
+   (r.status==='rejected'||r.status==='returned'?'—':fmt(r.qty)+' 吨')+'</div></div>'}).join('')+'</div></section>'+
+ '<section class="sec"><div class="sec-h"><h3>我的资产</h3><button class="more" onclick="toast(\'演示：资金账户\')">资金账户 →</button></div><div class="card">'+
+  asset('¥','2,258,629.67','可用余额 · 货款账户','厦门象屿农产有限公司')+
+  asset('¥','94,473.80','可用余额 · 银行承兑账户','黑龙江象屿农业物产有限公司')+
+  asset('¥','0.47','可用余额 · 保证金账户','厦门象屿农产有限公司')+'</div></section>'+
+ '<section class="sec"><div class="sec-h"><h3>系统通知</h3>'+
+  '<button class="more" onclick="go(\'notice\')">全部通知'+(unread?'<span class="nt-num">'+unread+'</span>':'')+' →</button></div><div class="card">'+
+  NOTICES.map(function(n){return '<div class="notice"><div class="t">'+esc(n.t)+(isUnread(n)?'<span class="unread">未读</span>':'')+'</div>'+
+   '<div class="s">'+esc(n.s)+'</div><div class="d">'+n.d+'</div></div>'}).join('')+'</div></section>'+
+ '<button class="fab" onclick="toast(\'演示：在线客服\')"><svg viewBox="0 0 16 16"><path d="M2 6.5a6 6 0 0 1 12 0v3a2 2 0 0 1-2 2h-1v-3h3"/><path d="M2 9.5h3v3H4a2 2 0 0 1-2-2z"/><path d="M11.5 11.5a4.5 4.5 0 0 1-7 0"/></svg></button>'+
+ '</div>'}
+function qi(cls,ic,nm,ct,unit,on){return '<div class="qi '+cls+'" onclick="'+on+'"><div class="ic"><svg viewBox="0 0 16 16">'+ic+'</svg></div>'+
+  '<div class="nm">'+nm+'</div>'+(ct?'<div class="ct">'+ct+' '+unit+'</div>':'')+'</div>'}
+function task(tt,tv,unit,on){return '<div class="task-card" onclick="'+on+'"><div class="tt">'+tt+'</div>'+
+  '<div class="tr"><div class="tv">'+tv+'<small>'+unit+'</small></div><span class="lk">立即查看</span></div></div>'}
+function asset(ic,val,lb,co){return '<div class="asset"><span class="ic">'+ic+'</span><div style="flex:1;min-width:0">'+
+  '<div class="val">'+val+'<small>'+lb+'</small></div><div class="ln">供货方：'+esc(co)+'</div></div></div>'}
+
+/* ================= 提货委托列表 ================= */
+/* 卡片底部操作按钮分级：破坏性=红描边，常规=中性描边 */
+function opCls(name){
+  return (name==='删除'||name==='撤回'||name==='撤回变更'||name==='取消变更')?'btn-outline':'btn-line';
+}
+function cOps(d){
+  if(d.status==='draft'||d.status==='rejected')return [['编辑','opC'],['删除','opC']];
+  if(d.status==='active')return (d.out==='未出仓'?[['变更','opC'],['撤回','opC']]:[['变更','opC']]);
+  if(d.status==='chging')return [['继续编辑','opC'],['取消变更','opC']];
+  if(d.status==='chg')return [['撤回变更','opC']];
+  if(d.status==='chgrej')return [['还原','opC']];
+  return [['—','mute']];
+}
+/* 复用「新建提货委托」表单进入编辑态；mode=edit 普通编辑 / chg 变更编辑 */
+function ncLoadFrom(d,mode){
+  NC=ncEmpty();NC.no=d.id;NC.editId=d.id;NC.editMode=mode;NC.editNoSubmit=(d.status==='rejected');
+  NC.f={pkg:d.pkg||'',type:d.type||'',assign:d.assign==='—'?'':d.assign||'',
+    loop:d.loop==='—'?'':d.loop||'',date:d.date||'',place:d.place==='—'?'':d.place||'',remark:d.remark||''};
+  NC.lines=(d.lines||[]).map(function(l){
+    return {c:l.c,n:l.n,s:l.s,b:l.b,p:l.p,av:l.av,qty:l.q,box:l.boxes||''}});
+  NC.infos=(d.infos||[]).map(function(r){
+    return {n:r.n||'',ph:r.ph||'',id:r.id||'',car:r.car||'',trailer:r.trailer||'',assignee:r.assignee||'',
+      line:r.line,qty:Number(r.q)||0,date:r.d||'',addr:r.pl||'',remark:r.remark||''}});
+  if(!NC.infos.length)NC.infos=[{}];
+  NC.step=2;NC.picked={};
+  go('newC')
+}
+/* 提货委托操作：编辑 / 变更进入可编辑表单，其余按钮直接改变单据状态 */
+function opAct(op,id){
+  var d=COMMISSIONS.filter(function(x){return x.id===id})[0];if(!d)return;
+  if(op==='编辑'){ncLoadFrom(d,'edit');toast('已进入编辑状态');return}
+  if(op==='变更'){
+    d.status='chging';
+    d.history.push({t:ncStamp(),x:'发起变更，进入变更编辑中',k:'hot'});
+    ncLoadFrom(d,'chg');toast('已进入变更编辑中');return}
+  if(op==='继续编辑'){ncLoadFrom(d,d.status==='chging'?'chg':'edit');toast('已进入编辑状态');return}
+  if(op==='提交'){
+    d.status='active';
+    d.history.push({t:ncStamp(),x:'提交提货委托，委托单号 '+d.id,k:'ok'});
+    render();toast('提交成功，委托单号 '+d.id);return}
+  if(op==='撤回'){
+    d.status='draft';
+    d.history.push({t:ncStamp(),x:'撤回提货委托，转为草拟',k:''});
+    render();toast('已撤回至草拟');return}
+  if(op==='撤回变更'||op==='取消变更'){
+    d.status='active';
+    d.history.push({t:ncStamp(),x:op+'，恢复生效',k:''});
+    render();toast('已'+op);return}
+  if(op==='还原'){
+    d.status='active';
+    d.history.push({t:ncStamp(),x:'还原变更驳回，恢复生效',k:''});
+    render();toast('已还原');return}
+  if(op==='删除'){
+    if(!confirm('确认删除提货委托 '+d.id+'？'))return;
+    COMMISSIONS=COMMISSIONS.filter(function(x){return x.id!==id});
+    if(cur().p==='cdetail')stack.pop();
+    render();toast('已删除 '+id);return}
+  opToast(op)
+}
+function vCommissionList(){
+  var q=state.cQuery;
+  var list=COMMISSIONS.filter(function(d){
+    if(q.id){var k=q.id.toLowerCase();
+      if((d.id+' '+d.contracts+' '+d.goods).toLowerCase().indexOf(k)<0)return false}
+    if(q.contract&&d.contracts.toLowerCase().indexOf(q.contract.toLowerCase())<0)return false;
+    if(q.type&&d.type!==q.type)return false;
+    if(q.status&&d.status!==q.status)return false;
+    if(q.recv&&d.recv!==q.recv)return false;
+    if(q.dateFrom&&d.date<q.dateFrom)return false;
+    if(q.dateTo&&d.date>q.dateTo)return false;
+    return true;
+  });
+  var cTotal=list.length;state.cTotal=cTotal;
+  if(state.cLimit>cTotal)state.cLimit=cTotal;
+  var shown=list.slice(0,state.cLimit);
+  var h='<div class="pg pg-lock"><div class="sbar">'+
+   '<div class="sbox"><input id="qcId" placeholder="搜索合同号 / 商品 / 提货单" value="'+esc(q.id)+'" onkeydown="if(event.key===\'Enter\')cQuery()"></div>'+
+   '<button class="sgo" onclick="cQuery()">搜索</button>'+
+   '</div>'+
+   '<button class="fab-add" onclick="ncNew()" aria-label="新增提货委托">＋</button>';
+  if(!list.length)return h+'<div class="empty">无符合条件的提货委托</div></div>';
+  h+=shown.map(function(d){
+    var ops=cOps(d);
+    var pulse=(d.status==='chg')?' pulse':'';
+    return '<div class="lc">'+
+      '<div class="lc-h">'+
+        '<div class="row1"><span class="no">'+d.id+'<span class="v">v'+d.ver+'</span></span>'+
+          '<span class="st-badge '+CM[d.status].c+pulse+'"><i class="dot"></i>'+CM[d.status].t+'</span></div>'+
+        '<div><span class="tag type-blue">'+d.type+'</span></div>'+
+      '</div>'+
+      '<div class="lc-b">'+
+        '<div class="fgrid">'+
+          '<div class="field"><span class="lbl">品名</span><span class="val">'+esc(d.goods)+'</span></div>'+
+          '<div class="field"><span class="lbl">合同号</span><span class="val">'+esc(d.contracts)+'</span></div>'+
+          '<div class="field full"><span class="lbl">委托 / 发货 / 收货进度</span>'+
+            '<span class="val"><span class="qtyline"><span class="big">'+fmt(d.qty)+'<small>吨</small></span>'+
+            '<span class="sub">已发 <b>'+fmt(d.shipped)+' 吨</b> / 已收 <b>'+fmt(d.received)+' 吨</b></span></span></span></div>'+
+          '<div class="field full"><span class="lbl">出仓 / 收货状态</span><span class="val">'+outTag(d.out)+'　'+recvTag(d.recv)+'</span></div>'+
+        '</div>'+
+      '</div>'+
+      '<div class="lc-f"><span class="time">'+d.date+'</span><div class="acts">'+
+        '<button class="link-op" onclick="go(\'cdetail\',{id:\''+d.id+'\'})">查看详情<span class="arw">›</span></button>'+
+        ((d.recv==='待确认')?'<button class="btn-fill" onclick="go(\'newR\')">收货</button>':'')+
+        ops.map(function(o){
+          if(o[1]==='mute')return '';
+          return '<button class="'+opCls(o[0])+'" onclick="opAct(\''+o[0]+'\',\''+d.id+'\')">'+o[0]+'</button>';
+        }).join('')+
+      '</div></div></div>';
+  }).join('');
+  return h+listFoot(state.cLimit,cTotal)+'</div>';
+}
+function listFoot(limit,total){return limit>=total?'<div class="list-foot">— 已加载全部 '+total+' 条 —</div>':
+  '<div class="list-foot">上拉加载更多</div>'}
+function iosRow(label,ctrl,isSel){return '<div class="ios-row"><span class="lb">'+label+'</span>'+
+  '<div class="ctl'+(isSel?' sel':'')+'">'+ctrl+'</div></div>'}
+function kv(k,v,cls){return '<div class="kv"><span class="k">'+k+'</span><span class="v'+(cls?' '+cls:'')+'">'+esc(v)+'</span></div>'}
+function typeCls(t){return t==='自提'?'red':(t==='配送'?'gold':'blue')}
+function outTag(o){return '<span class="tag '+(o==='未出仓'?'gray':(o==='部分出仓'?'gold':'green'))+'">'+o+'</span>'}
+function recvTag(r){return r==='无'?'<span class="muted">—</span>':'<span class="tag '+(r==='待确认'?'orange':'blue')+'">'+r+'</span>'}
+function cQuery(){var q=state.cQuery;
+  q.id=$('qcId').value.trim();state.cLimit=PAGE_SIZE;render()}
+function opToast(op){toast('演示：'+op+'（操作类已拆分为独立原型）')}
+
+/* ================= 提货委托详情 ================= */
+/* 详情态提货信息取值：数量 q / 日期 d / 配送地点 pl */
+function cInfoVal(d,x,c,i){
+  if(c.k==='unit')return d.buyer||'—';
+  if(c.k==='line'){var l=d.lines[x.line!=null?x.line:i]||d.lines[0];return l?l.n+' · '+l.b:'—'}
+  var m={qty:'q',date:'d',addr:'pl'},v=x[m[c.k]||c.k];
+  if(v==null||v==='')return '—';
+  return c.num?(c.k==='qty'?fmt(v)+' 吨':fmt(v)):v}
+/* 详情卡片摘要：不指定只看车船号 / 提货人 / 联系方式，非循环再补品名与数量；
+   指定车队 / 指定联系人 / 配送 / 转货权各取关键项，完整信息点开查看 */
+function cInfoKeys(d){
+  if(d.type==='自提'){
+    if(d.assign==='不指定')return d.loop==='否'?['line','qty','car','n','ph']:['car','n','ph'];
+    if(d.assign==='指定车队')return ['assignee','n','ph'];
+    return ['n','ph'];}
+  if(d.type==='配送')return ['n','ph','addr'];
+  return ['unit','n','ph']}
+function cInfoColsOf(d){
+  var carMode=d.type==='自提'&&d.loop==='否'&&d.assign==='不指定',keys=cInfoKeys(d);
+  return cInfoCols(d.type,d.pkg,d.assign,d.loop,d.lines.length,!carMode)
+    .filter(function(c){return keys.indexOf(c.k)>=0})}
+/* 卡片标题取首个字段的值，其余字段在卡片内依次排列 */
+function cInfoHead(d,x,i){var c=cInfoColsOf(d)[0];return c?cInfoVal(d,x,c,i):''}
+function cInfoBrief(d,x,i,skip){
+  return cInfoColsOf(d).slice(skip?1:0)
+    .map(function(c){return kv(c.l,cInfoVal(d,x,c,i),c.k==='qty'?'strong':'')}).join('')}
+/* 点开查看该行全部提货信息 */
+function cInfoSheet(id,i){
+  var d=COMMISSIONS.filter(function(x){return x.id===id})[0];if(!d)return;
+  var x=(d.infos||[])[i]||{};
+  var carMode=d.type==='自提'&&d.loop==='否'&&d.assign==='不指定';
+  var cols=cInfoCols(d.type,d.pkg,d.assign,d.loop,d.lines.length,!carMode);
+  $('sheetHost').innerHTML='<div class="mask" onclick="closeSheet()"><div class="sheet" onclick="event.stopPropagation()">'+
+   '<div class="sh"><b>提货信息 '+(i+1)+'</b><button class="x" onclick="closeSheet()">×</button></div>'+
+   '<div class="sb">'+cols.map(function(c){return kv(c.l,cInfoVal(d,x,c,i),c.k==='qty'?'strong':'')}).join('')+'</div>'+
+   '<div class="sf"><button class="btn" onclick="closeSheet()">关闭</button></div></div></div>'}
+function vCommissionDetail(id){
+  var d=COMMISSIONS.filter(function(x){return x.id===id})[0];if(!d)return '<div class="empty">单据不存在</div>';
+  var st=CM[d.status],ops=[];
+  if(d.status==='draft')ops=[['编辑','opC'],['提交','primary'],['删除','danger']];
+  else if(d.status==='rejected')ops=[['编辑','opC'],['删除','danger']];
+  else if(d.status==='active'){ops=[['变更','opC']];if(d.out==='未出仓')ops.push(['撤回','opC'])}
+  else if(d.status==='chging')ops=[['继续编辑','primary'],['取消变更','opC']];
+  else if(d.status==='chg')ops=[['撤回变更','opC']];
+  else if(d.status==='chgrej')ops=[['还原','primary']];
+  var boxCls=d.status==='draft'?'warnbox':'';
+  /* 日期归属：车次模式（自提 + 不指定 + 非循环）按车次归集最早一天，其余取单据日期 */
+  var carMode=d.type==='自提'&&d.loop==='否'&&d.assign==='不指定';
+  var dAmt=(d.lines||[]).reduce(function(s,l){return s+(Number(l.q)||0)*(Number(l.p)||0)},0);
+  var dMin=(d.infos||[]).map(function(x){return x.d}).filter(Boolean).sort()[0]||'—';
+  var dDateLb=d.type==='配送'?'期望配送日期':(d.type==='转货权'?'期望转货权日期':'预计提货日期');
+  var dDateVal=carMode?dMin:(d.date||'—');
+  var h='<div class="pg"><div class="detail-head"><div class="no row"><span>'+d.id+' <span class="v tiny">v'+d.ver+'</span></span>'+
+    '<span class="tag '+st.c+'">'+st.t+'</span></div>'+
+    '<div class="meta"><span class="tag '+typeCls(d.type)+'">'+d.type+'</span>'+
+     outTag(d.out)+recvTag(d.recv)+'</div><div class="sub">创建时间 '+d.time+' · '+d.contracts+'</div></div>'+
+   (d.status==='rejected'?'<div class="badbox" style="margin-bottom:10px">驳回修改中：本单可编辑或删除，不提供「重新提交」。驳回原因：联系人信息有误。</div>':'')+
+   (d.status==='chging'?'<div class="badbox" style="margin-bottom:10px">变更编辑中：当前单据已切换为变更编辑状态，可继续编辑后提交变更，或取消变更恢复生效。</div>':'')+
+   fold('b1','基础信息',true,
+     kv('供货方',d.buyer)+kv('供应方',d.supplier)+
+     kv('数量/金额',fmt(d.qty)+' 吨 / '+money(dAmt)+' 元','strong')+
+     kv('包装方式',d.pkg)+kv('提货类型',d.type)+
+     (d.type==='自提'?kv('指定提货人',d.assign):'')+
+     (d.type==='自提'&&d.assign==='不指定'?kv('循环提货',d.loop):'')+
+     kv(dDateLb,dDateVal)+
+     (d.type==='自提'?kv('提货地',d.place):'')+
+     kv('委托备注',d.remark||'—')+(d.status==='rejected'?kv('驳回备注','象屿驳回：联系人信息有误'):''))+
+   fold('b2','商品明细',true,
+    (d.lines.length?'<div class="ml-list">'+d.lines.map(function(l){
+     return '<div class="mline">'+
+      kv('合同号',l.c)+kv('品名',l.n)+kv('规格',l.s)+
+      kv('数量/单价',fmt(l.q)+' 吨 / ￥'+money(l.p),'strong')+
+      (NC_BOX.indexOf(d.pkg)>=0?kv('箱数',l.boxes||'—'):'')+
+     '</div>'}).join('')+'</div>':'<div class="muted tiny">无商品明细</div>'))+
+   fold('b3','提货信息',true,
+    (d.infos.length?'<div class="ml-list">'+d.infos.map(function(x,i){
+     return '<div class="mline ci-row" onclick="cInfoSheet(\''+d.id+'\','+i+')">'+
+      '<div class="ml-top"><span class="pn">'+esc(cInfoHead(d,x,i))+'</span><span class="ci-more">全部 ›</span></div>'+
+      cInfoBrief(d,x,i,true)+
+     '</div>'}).join('')+'</div>':'<div class="muted tiny">无提货信息</div>'))+
+   fold('b4','附件',true,
+     (d.files.length?d.files.map(function(f){return '<div class="file"><span>📎 '+esc(f.n)+'</span>'+(f.ev?'<span class="rn">存证</span>':'')+'</div>'}).join(''):'<div class="muted tiny">无附件</div>'))+
+   fold('b5','流转记录',true,'<div class="tl">'+d.history.map(function(x){return '<div class="ti '+x.k+'"><span class="dot"></span>'+
+     '<span class="tt">'+x.t+'</span><span>'+esc(x.x)+'</span></div>'}).join('')+'</div>');
+  if(ops.length)h+='<div class="footbar">'+ops.map(function(o){return '<button class="btn '+(o[1]==='primary'?'primary':(o[1]==='danger'?'danger':''))+
+    '" onclick="opAct(\''+o[0]+'\',\''+d.id+'\')">'+o[0]+'</button>'}).join('')+'</div>';
+  else h+='<div class="footbar"><button class="btn" onclick="back()">关闭</button></div>';
+  return h+'</div>';
+}
+function fold(id,title,open,content){return '<section class="card fold'+(open?' open':'')+'" id="'+id+'">'+
+  '<div class="fold-h" onclick="var f=document.getElementById(\''+id+'\');f.classList.toggle(\'open\');f.querySelector(\'.fold-c\').hidden=!f.classList.contains(\'open\')">'+
+  '<span>'+title+'</span><span class="caret">▶</span></div><div class="fold-c"'+(open?'':' hidden')+'>'+content+'</div></section>'}
+
+/* ================= 我的合同 ================= */
+function vContract(){
+  var q=state.ctQuery;
+  var list=CONTRACTS.filter(function(c){
+    if(q.no&&c.no.toLowerCase().indexOf(q.no.toLowerCase())<0)return false;
+    if(q.goods&&!c.goods.some(function(g){return g.name===q.goods}))return false;
+    if(q.supplier&&c.supplier!==q.supplier)return false;
+    if(q.from&&c.sign<q.from)return false;
+    if(q.to&&c.sign>q.to)return false;
+    var av0=c.goods.reduce(function(s,g){return s+g.avail},0);
+    if(q.avail==='yes'&&av0<=0)return false;
+    if(q.avail==='no'&&av0>0)return false;
+    return true;
+  });
+  var fc=filterCount(q,['goods','supplier','from','to','avail']);
+  var total=list.length;state.ctTotal=total;
+  var shown=list.slice(0,state.ctLimit);
+  var h='<div class="pg pg-lock"><div class="sbar">'+
+   '<div class="sbox"><input id="qtNo" placeholder="搜索合同号" value="'+esc(q.no)+'" onkeydown="if(event.key===\'Enter\')ctQuery()"></div>'+
+   '<button class="sgo" onclick="ctQuery()">搜索</button>'+
+   '<button class="fbtn'+(fc?' on':'')+'" onclick="openCtFilter()">筛选'+(fc?'<span class="fbadge">'+fc+'</span>':'')+'</button>'+
+   '</div>';
+  if(!list.length)return h+'<div class="empty">无符合条件的合同</div></div>';
+  h+=shown.map(function(c){
+  var qty=c.goods.reduce(function(s,g){return s+g.qty},0);
+  var amt=c.goods.reduce(function(s,g){return s+g.qty*g.price},0),dl=c.goods.map(function(g){return g.date}).sort()[0];
+  var open=!!state.ctOpen[c.no];
+  return '<div class="lc">'+
+   '<div class="lc-h" onclick="cToggle(\''+c.no+'\')">'+
+    '<div class="row1"><span class="no">'+c.no+'</span></div>'+
+    '<div class="tiny muted" style="margin-top:6px">'+esc(c.supplier)+' · 签订 '+c.sign+'</div>'+
+   '</div>'+
+   '<div class="lc-b"><div class="fgrid">'+
+    '<div class="field full"><span class="lbl">品名</span><span class="val">'+c.goods.map(function(g){return g.name}).join('、')+'</span></div>'+
+    '<div class="field"><span class="lbl">供货方</span><span class="val">'+esc(c.buyer)+'</span></div>'+
+    '<div class="field"><span class="lbl">跟单员</span><span class="val">'+esc(c.follow)+'</span></div>'+
+    '<div class="field full"><span class="lbl">数量 / 金额</span><span class="val"><span class="qtyline">'+
+      '<span class="big">'+fmt(qty)+'<small>吨</small></span>'+
+      '<span class="sub">金额 <b>'+money(amt)+' 元</b></span></span></span></div>'+
+   '</div></div>'+
+   '<div class="lc-f"><span class="time">提货期限 '+dl+'</span><div class="acts">'+
+    '<button class="link-op" id="cxt'+c.no+'" onclick="cToggle(\''+c.no+'\')">'+(open?'收起':'查看明细')+'<span class="arw">›</span></button>'+
+   '</div></div>'+
+   '<div id="cx'+c.no+'"'+(open?'':' hidden')+'><div class="xrow"><div class="xt">合同行（'+c.goods.length+' 行）· 基于合同签订的商品明细创建</div>'+
+    c.goods.map(function(g,gi){return '<div class="xline"><div class="h"><span>'+g.name+'</span><span class="num'+(g.avail>0?' txt-red':' muted')+'">可提 '+fmt(g.avail)+' 吨</span></div>'+
+      '<div class="g"><span>'+g.spec+' · '+g.batch+' · '+g.pkg+'</span><span class="num">'+fmt(g.qty)+' 吨 × '+money(g.price)+'</span></div>'+
+      '<div class="g"><span>提货地 '+esc(g.place||'待指定')+' · 期限 '+g.date+'</span>'+
+       '<button class="op" '+(g.avail>0?'onclick="ncFromGoods(\''+c.no+'\','+gi+')"':'disabled')+'>'+(g.avail>0?'发起提货':'不可发起')+'</button></div></div>'}).join('')+
+   '</div></div></div>';
+ }).join('');
+  return h+listFoot(state.ctLimit,total)+'</div>'}
+function cToggle(no){
+  var el=$('cx'+no);if(!el)return;
+  el.hidden=!el.hidden;state.ctOpen[no]=!el.hidden;
+  var bt=$('cxt'+no);
+  if(bt)bt.innerHTML=(el.hidden?'查看明细':'收起')+'<span class="arw">›</span>'}
+function ctQuery(){var q=state.ctQuery;q.no=$('qtNo').value.trim();state.ctLimit=PAGE_SIZE;render()}
+function openCtFilter(){var q=state.ctQuery;
+  var names=[],sups=[];
+  CONTRACTS.forEach(function(c){
+    if(sups.indexOf(c.supplier)<0)sups.push(c.supplier);
+    c.goods.forEach(function(g){if(names.indexOf(g.name)<0)names.push(g.name)});
+  });
+  $('sheetHost').innerHTML='<div class="mask" onclick="closeSheet()"><div class="sheet" onclick="event.stopPropagation()">'+
+   '<div class="sh"><b>筛选条件</b><button class="x" onclick="closeSheet()">×</button></div><div class="sb">'+
+   '<div class="qsec">合同信息</div><div class="ios-group">'+
+    iosRow('品名','<select id="tfGoods"><option value="">全部</option>'+
+      names.map(function(v){return '<option'+(q.goods===v?' selected':'')+'>'+v+'</option>'}).join('')+'</select>',true)+
+    iosRow('供应商','<select id="tfSupplier"><option value="">全部</option>'+
+      sups.map(function(v){return '<option'+(q.supplier===v?' selected':'')+'>'+esc(v)+'</option>'}).join('')+'</select>',true)+
+   '</div><div class="qsec">签订日期</div><div class="ios-group">'+
+    iosRow('开始日期','<input type="date" id="tfFrom" value="'+(q.from||'')+'">')+
+    iosRow('结束日期','<input type="date" id="tfTo" value="'+(q.to||'')+'">')+
+   '</div><div class="qsec">可提状态</div><div class="ios-group">'+
+    iosRow('可提状态','<select id="tfAvail"><option value="">全部</option>'+
+      [['yes','有可提余量'],['no','无可提余量']].map(function(v){return '<option value="'+v[0]+'"'+(q.avail===v[0]?' selected':'')+'>'+v[1]+'</option>'}).join('')+'</select>',true)+
+   '</div><div class="ios-err" id="tfErr">开始日期不能晚于结束日期。</div></div>'+
+   '<div class="sf"><button class="btn" onclick="ctFilterReset()">重置</button>'+
+   '<button class="btn primary" onclick="ctFilterApply()">确定</button></div></div></div>'}
+function ctFilterApply(){var q=state.ctQuery;
+  q.goods=$('tfGoods').value;q.supplier=$('tfSupplier').value;
+  q.from=$('tfFrom').value;q.to=$('tfTo').value;q.avail=$('tfAvail').value;
+  if(q.from&&q.to&&q.from>q.to){$('tfErr').classList.add('on');return}
+  $('tfErr').classList.remove('on');state.ctLimit=PAGE_SIZE;closeSheet();render()}
+function ctFilterReset(){state.ctQuery={no:state.ctQuery.no,goods:'',supplier:'',from:'',to:'',avail:''};
+  state.ctLimit=PAGE_SIZE;render();openCtFilter()}
+
+/* ================= 收货确认列表 ================= */
+function vReceiptList(){
+  var q=state.rQuery;
+  // 先按非状态条件过滤（用于页签计数）
+  var base=RECEIPTS.filter(function(r){
+    if(q.id&&r.id.toLowerCase().indexOf(q.id.toLowerCase())<0)return false;
+    if(q.contract&&r.contract.toLowerCase().indexOf(q.contract.toLowerCase())<0)return false;
+    if(q.goods&&r.goods.toLowerCase().indexOf(q.goods.toLowerCase())<0)return false;
+    if(q.pick&&r.pick.toLowerCase().indexOf(q.pick.toLowerCase())<0)return false;
+    if(q.from&&r.time<q.from)return false;if(q.to&&r.time>q.to)return false;
+    return true;
+  });
+  // 再按当前分组页签过滤（status 存的是页签 key：'' / mine / xy）
+  var cur=RTAB.filter(function(t){return t.k===q.status})[0]||RTAB[0];
+  var list=cur.st?base.filter(function(r){return cur.st.indexOf(r.status)>=0}):base;
+  var fc=filterCount(q,['contract','goods','pick','from','to']);
+  var rTotal=list.length;state.rTotal=rTotal;
+  if(state.rLimit>rTotal)state.rLimit=rTotal;
+  var shown=list.slice(0,state.rLimit);
+  // 分组页签（全部 / 待我处理 / 待象屿确认，带数量）
+  var chips=RTAB.map(function(t){
+    var n=t.st?base.filter(function(r){return t.st.indexOf(r.status)>=0}).length:base.length;
+    return '<button class="chip'+(q.status===t.k?' on':'')+'" onclick="rTab(\''+t.k+'\')">'+t.t+'<b>'+n+'</b></button>';
+  }).join('');
+  var h='<div class="pg pg-lock"><div class="sbar stabs">'+
+   '<div class="chipbar">'+chips+'</div>'+
+   '<button class="fbtn'+(fc?' on':'')+'" onclick="openRFilter()">筛选'+(fc?'<span class="fbadge">'+fc+'</span>':'')+'</button>'+
+   '</div>'+
+   '<button class="fab-add" onclick="go(\'newR\')" aria-label="发起收货确认">＋</button>';
+  if(!list.length)return h+'<div class="empty">该状态下暂无收货确认单</div></div>';
+  h+=shown.map(function(r){
+    var voided=(r.status==='rejected'||r.status==='returned');
+    var ops=r.status==='wait-cust'?[['处理','primary']]:[['—','mute']];
+    var pulse=(r.status==='wait-cust')?' pulse':'';
+    var srcCls=(r.source==='门户发起')?'red':'gray';
+    return '<div class="lc">'+
+      '<div class="lc-h">'+
+        '<div class="row1"><span class="no">'+r.id+'</span>'+
+          '<span class="st-badge '+RST[r.status].c+pulse+'"><i class="dot"></i>'+RST[r.status].t+'</span></div>'+
+        '<div><span class="tag '+srcCls+'">'+r.source+'</span></div>'+
+      '</div>'+
+      '<div class="lc-b">'+
+        '<div class="fgrid">'+
+          '<div class="field"><span class="lbl">品名</span><span class="val">'+esc(r.goods)+'</span></div>'+
+          '<div class="field"><span class="lbl">合同号</span><span class="val">'+esc(r.contract)+'</span></div>'+
+          '<div class="field full"><span class="lbl">收货数量</span>'+
+            '<span class="val"><span class="qtyline"><span class="big">'+(voided?'—':fmt(r.qty)+'<small>吨</small>')+'</span></span></span></div>'+
+        '</div>'+
+      '</div>'+
+      '<div class="lc-f"><span class="time">'+r.time+' · '+esc(r.creator)+'</span><div class="acts">'+
+        '<button class="link-op" onclick="go(\'rdetail\',{id:\''+r.id+'\'})">查看详情<span class="arw">›</span></button>'+
+        ops.map(function(o){
+          if(o[1]==='mute')return '';
+          return '<button class="btn-outline" onclick="go(\'rdetail\',{id:\''+r.id+'\'})">'+o[0]+'</button>';
+        }).join('')+
+      '</div></div></div>';
+  }).join('');
+  return h+listFoot(state.rLimit,rTotal)+'</div>';
+}
+function rTab(k){state.rQuery.status=k;state.rLimit=PAGE_SIZE;render()}
+function openRFilter(){var q=state.rQuery;
+  $('sheetHost').innerHTML='<div class="mask" onclick="closeSheet()"><div class="sheet" onclick="event.stopPropagation()">'+
+   '<div class="sh"><b>筛选条件</b><button class="x" onclick="closeSheet()">×</button></div><div class="sb">'+
+   '<div class="qsec">合同与货物</div><div class="ios-group">'+
+    iosRow('合同号','<input id="rfContract" placeholder="如 HT2609-0118" value="'+esc(q.contract)+'">')+
+    iosRow('品名','<input id="rfGoods" placeholder="如 豆粕 / 玉米" value="'+esc(q.goods)+'">')+
+    iosRow('提货单号','<input id="rfPick" placeholder="如 WT2610-0031" value="'+esc(q.pick)+'">')+
+   '</div><div class="qsec">创建时间</div><div class="ios-group">'+
+    iosRow('开始日期','<input type="date" id="rfFrom" value="'+(q.from||'')+'">')+
+    iosRow('结束日期','<input type="date" id="rfTo" value="'+(q.to||'')+'">')+
+   '</div><div class="ios-err" id="rfErr">开始日期不能晚于结束日期。</div></div>'+
+   '<div class="sf"><button class="btn" onclick="rFilterReset()">重置</button>'+
+   '<button class="btn primary" onclick="rFilterApply()">确定</button></div></div></div>'}
+function rFilterApply(){var q=state.rQuery;
+  q.contract=$('rfContract').value.trim();q.goods=$('rfGoods').value.trim();q.pick=$('rfPick').value.trim();
+  q.from=$('rfFrom').value;q.to=$('rfTo').value;
+  if(q.from&&q.to&&q.from>q.to){$('rfErr').classList.add('on');return}
+  $('rfErr').classList.remove('on');state.rLimit=PAGE_SIZE;closeSheet();render()}
+function rFilterReset(){state.rQuery={id:state.rQuery.id,contract:'',goods:'',pick:'',status:state.rQuery.status,from:'',to:''};state.rLimit=PAGE_SIZE;render();openRFilter()}
+
+/* ================= 收货确认详情 ================= */
+function vReceiptDetail(id){
+  var r=RECEIPTS.filter(function(x){return x.id===id})[0];if(!r)return '<div class="empty">单据不存在</div>';
+  var voided=(r.status==='rejected'||r.status==='returned');
+  var h='<div class="pg"><div class="detail-head"><div class="no">'+r.id+'</div><div class="meta">'+
+    '<span class="tag '+RST[r.status].c+'">'+RST[r.status].t+'</span><span class="tag '+(r.source==='门户发起'?'red':'gray')+'">'+r.source+'</span></div>'+
+    '<div class="sub">创建人 '+esc(r.creator)+' · '+r.time+'</div></div>'+
+   '<section class="card" style="margin-bottom:10px"><div class="fold-h"><span>基本信息</span></div><div class="fold-c">'+
+    kv('合同号',r.contract)+kv('品名',r.goods)+kv('品名描述',r.goods+' · 规格见合同行')+
+    '<div class="kv"><span class="k">收货数量</span><span class="v num '+(voided?'muted':'txt-red')+'">'+(voided?'—':fmt(r.qty)+' 吨')+'</span></div>'+
+    kv('数据来源',r.source)+kv('确认日期',r.status==='done'?r.confirmDate:'—')+
+   '</div></section>'+
+   '<section class="card" style="margin-bottom:10px"><div class="fold-h"><span>提货委托明细</span><span class="tiny muted">共 '+r.lines.length+' 笔</span></div><div class="fold-c ml-list">'+
+    r.lines.map(function(l){return '<div class="mline">'+
+      '<div class="ml-top"><span class="pn">'+l.p+'</span>'+
+      '<button class="op" onclick="openShipDetail(\''+r.id+'\',\''+l.p+'\')">查看发货明细 ›</button></div>'+
+      kv('提货日期',l.d)+
+      kv('提货量',fmt(l.q)+' 吨','num')+
+      kv('累计发货',fmt(l.s)+' 吨','num')+
+      kv('累计收货',fmt(l.r)+' 吨','num')+
+      kv('本次收货',(voided?'0':fmt(l.cur))+' 吨','num txt-red')+
+      '</div>'}).join('')+
+    '<div class="ml-sum"><span>合计</span><b class="num">本次收货 '+(voided?'0':fmt(r.qty))+' 吨</b></div>'+
+   '</div></section>'+
+   '<section class="card" style="margin-bottom:10px"><div class="fold-h"><span>附件</span></div><div class="fold-c">'+
+    (r.files.length?r.files.map(function(f){return '<div class="file"><span>📎 '+esc(f.n)+'</span>'+(f.ev?'<span class="rn">存证</span>':'')+'</div>'}).join(''):'<div class="muted tiny">无附件</div>')+
+   '</div></section>';
+  if(r.status==='wait-xy')h+='<div class="warnbox" style="margin-bottom:10px">剩余可再发起收货：'+fmt(Math.max(0,r.lines[0].s-r.lines[0].r-r.lines[0].cur))+
+    ' 吨。提交后不支持主动撤回，如需调整请联系象屿驳回后重新发起。</div>';
+  if(voided)h+='<div class="badbox" style="margin-bottom:10px">本单已作废，'+(r.status==='rejected'?'发货数据已释放回提货委托，可回列表新建单（新单号，不覆盖原单）。':'等待象屿在 ERP 修改后重新发起新单。')+
+    ' 不可修改、删除或重新发起本单。</div>';
+  h+='<section class="card" style="margin-bottom:10px"><div class="fold-h"><span>流转记录</span></div><div class="fold-c"><div class="tl">'+
+    r.history.map(function(x){return '<div class="ti '+x.k+'"><span class="dot"></span><span class="tt">'+x.t+'</span><span>'+esc(x.x)+'</span></div>'}).join('')+'</div></div></section>';
+  if(r.status==='wait-cust')h+='<div class="footbar"><button class="btn danger" onclick="toast(\'演示：驳回需填写原因\')">驳回</button>'+
+    '<button class="btn primary" onclick="rConfirm(\''+r.id+'\')">确认签署</button></div>';
+  else if(r.status==='wait-xy')h+='<div class="footbar"><button class="btn" onclick="toast(\'演示：模拟象屿确认（原型用）\')">模拟象屿确认</button></div>';
+  else h+='<div class="footbar"><button class="btn" onclick="back()">关闭</button></div>';
+  return h+'</div>';
+}
+/* 发货明细弹层：与网页版 shipBlocksHtml 同口径（块头 发货单号/日期/数量；块内 车船号/箱号/发货数量 + 合计） */
+var SHIP_POOL={
+  'FHD261108-006':{date:'2026-11-08',qty:300,items:[{v:'「金海澜」轮',b:'—',q:300}]},
+  'FHD261105-004':{date:'2026-11-05',qty:500,items:[{v:'车皮 C70-3517286',b:'—',q:250},{v:'车皮 C70-3517299',b:'—',q:250}]},
+  'FHD261102-002':{date:'2026-11-02',qty:200,items:[{v:'「银河 8」轮',b:'CTGU2213540',q:200}]},
+  'FHD261030-001':{date:'2026-10-30',qty:1000,items:[{v:'「银河 8」轮',b:'—',q:1000}]},
+  'FHD261028-007':{date:'2026-10-28',qty:500,items:[{v:'「金海澜」轮',b:'—',q:320},{v:'「金海澜」轮',b:'—',q:180}]}
+};
+function shipBlockHtml(sh){
+  var rows=sh.items.map(function(it){return '<tr><td>'+esc(it.v)+'</td><td style="text-align:center">'+esc(it.b||'—')+'</td>'+
+    '<td class="num" style="text-align:right">'+fmt(it.q)+'</td></tr>'}).join('');
+  rows+='<tr><td colspan="2" class="muted">合计</td><td class="num" style="text-align:right;font-weight:600">'+fmt(sh.qty)+'</td></tr>';
+  return '<div class="card" style="margin-bottom:8px"><div class="fold-h" style="padding:8px 10px;background:#F7F8FA;font-size:12px">'+
+    '<span class="num">发货单号 '+sh.no+'</span><span class="tiny muted">'+sh.date+' · '+fmt(sh.qty)+' 吨</span></div>'+
+    '<div class="fold-c"><div class="dt-wrap"><table class="dt"><thead><tr><th>车船号</th>'+
+    '<th style="text-align:center">箱号</th><th style="text-align:right">发货数量（吨）</th></tr></thead><tbody>'+rows+'</tbody></table></div></div></div>';
+}
+function openShipDetail(docId,pickId){
+  var r=RECEIPTS.filter(function(x){return x.id===docId})[0];if(!r)return;
+  var l=(r.lines||[]).filter(function(x){return x.p===pickId})[0];if(!l)return;
+  var sh=SHIP_POOL[l.ship];
+  var body=sh?shipBlockHtml({no:l.ship,date:sh.date,qty:sh.qty,items:sh.items}):'<div class="empty">该提货委托暂无发货单数据。</div>';
+  $('sheetHost').innerHTML='<div class="mask" onclick="closeSheet()"><div class="sheet" onclick="event.stopPropagation()">'+
+    '<div class="sh"><b>发货明细</b><span class="num tiny muted">'+esc(pickId)+'</span><button class="x" onclick="closeSheet()">×</button></div>'+
+    '<div class="sb">'+body+'</div><div class="sf"><button class="btn" onclick="closeSheet()">关闭</button></div></div></div>';
+}
+function closeSheet(){$('sheetHost').innerHTML=''}
+function rConfirm(id){var r=RECEIPTS.filter(function(x){return x.id===id})[0];if(!r)return;
+  r.status='done';r.confirmer='你（客户门户）';r.confirmDate=today();r.history.push({t:'刚刚',x:'客户确认签署，整单确认生效',k:'ok'});
+  render();toast('确认签署成功，单据已生效')}
+
+/* ================= 新建提货委托（操作类 · 独立原型） ================= */
+function ncEmpty(){return {no:'',type:'',pkg:'',assign:'',loop:'',lines:[],infos:[{}],picked:{},step:1,
+  editId:'',editMode:'',editNoSubmit:false,
+  f:{pkg:'',type:'',assign:'',loop:'',date:'',place:'',remark:''}}}
+var NC=ncEmpty();        /* step / f：离开页面再回来时保持步骤与已填内容 */
+function ncNew(){NC=ncEmpty();go('newC')}
+function npKey(c,g){return c.no+'|'+g.batch}
+function npSyncPicked(){document.querySelectorAll('#nc1 input[name="ncpick"]').forEach(function(el){
+  if(el.checked)NC.picked[el.dataset.k]=true;else delete NC.picked[el.dataset.k]})}
+function vNewCommission(){var q=state.npQuery,fc=filterCount(q,['supplier','goods']);
+  var list=CONTRACTS.filter(function(c){return c.goods.some(function(g){return g.avail>0})&&
+    (!q.key||(c.no+' '+c.supplier+' '+c.goods.map(function(g){return g.name+' '+g.batch+' '+g.spec}).join(' ')).toLowerCase().indexOf(q.key.toLowerCase())>=0)&&
+    (!q.supplier||c.supplier===q.supplier)&&
+    (!q.goods||c.goods.some(function(g){return g.name===q.goods}))});
+  return '<div class="pg">'+
+ '<div class="steps"><span class="st '+(NC.step===2?'done':'on')+'" id="ncS1"><i>'+(NC.step===2?'✓':'1')+'</i>选择商品</span><span class="ln"></span>'+
+  '<span class="st '+(NC.step===2?'on':'')+'" id="ncS2"><i>2</i>填写提货信息</span></div>'+
+ '<div id="nc1"'+(NC.step===2?' hidden':'')+'><div class="sbar">'+
+  '<div class="sbox"><input id="qnpKey" placeholder="搜索合同号 / 供应商 / 商品" value="'+esc(q.key)+'" onkeydown="if(event.key===\'Enter\')npQuery()"></div>'+
+  '<button class="sgo" onclick="npQuery()">搜索</button>'+
+  '<button class="fbtn'+(fc?' on':'')+'" onclick="openNpFilter()">筛选'+(fc?'<span class="fbadge">'+fc+'</span>':'')+'</button>'+
+ '</div>'+
+  (list.length?list.map(function(c){
+    return '<div class="card" style="margin-bottom:8px"><div class="lc-h"><div><span class="no">'+c.no+'</span>'+
+      '<div class="tiny muted">'+c.sign+' · '+esc(c.supplier)+'</div></div><span class="tag green">可提 '+fmt(c.goods.reduce(function(s,g){return s+g.avail},0))+' 吨</span></div>'+
+      '<div class="lc-b">'+c.goods.filter(function(g){return g.avail>0&&(!q.goods||g.name===q.goods)}).map(function(g){
+        var k=npKey(c,g);
+        return '<label class="pickrow"><input type="checkbox" name="ncpick" data-k="'+k+'" data-c="'+c.no+'" data-n="'+g.name+'" data-s="'+g.spec+'" data-b="'+g.batch+'" data-p="'+g.price+'" data-av="'+g.avail+'"'+(NC.picked[k]?' checked':'')+' onchange="npSyncPicked()"> <span class="pn">'+g.name+'</span><span class="pa">'+g.spec+' · '+g.batch+'</span>'+
+          '<span class="num">'+fmt(g.avail)+' 吨</span></label>'}).join('')+'</div></div>'
+  }).join(''):'<div class="empty">无符合条件的合同商品</div>')+
+  '<div class="footbar"><button class="btn" onclick="back()">取消</button>'+
+   '<button class="btn primary" onclick="ncNext()">下一步</button></div></div>'+
+ '<div id="nc2"'+(NC.step===2?'':' hidden')+'><div class="form">'+
+  (NC.editId?'<div class="badbox" style="margin-bottom:10px">'+(NC.editMode==='chg'?'变更编辑中':'编辑中')+'：正在编辑 '+NC.no+'，修改后请保存。</div>':'')+
+  '<div class="fld"><label>委托单号</label><div class="static num" id="ncNoLb">'+(NC.no||'—')+'</div></div>'+
+  '<div class="fld"><label>供货方</label><div class="static">厦门象屿农产有限公司（合同带出）</div></div>'+
+  '<div class="fld"><label>供应方</label><div class="static">所选合同供货方（合同带出）</div></div>'+
+  '<div class="fld"><label>数量/金额</label><div class="static num" id="ncTotal">按明细自动合计 / 数量 × 单价</div></div>'+
+  '<div class="fld"><label>包装方式<span class="req">*</span></label><select id="ncPkg" onchange="ncSync()"><option value="">请选择</option>'+
+    ['散装','包装','集装箱','敞顶箱','包粮篷车'].map(function(v){return '<option'+(NC.f.pkg===v?' selected':'')+'>'+v+'</option>'}).join('')+'</select></div>'+
+  '<div class="fld"><label>提货类型<span class="req">*</span></label><select id="ncType" onchange="ncSync()"><option value="">请选择</option>'+
+    ['自提','配送','转货权'].map(function(v){return '<option'+(NC.f.type===v?' selected':'')+'>'+v+'</option>'}).join('')+'</select></div>'+
+  '<div class="fld" id="ncAssignWrap" hidden><label>指定提货人<span class="req">*</span></label><select id="ncAssign" onchange="ncSync()"><option value="">请选择</option>'+
+    ['不指定','指定联系人','指定车队'].map(function(v){return '<option'+(NC.f.assign===v?' selected':'')+'>'+v+'</option>'}).join('')+'</select></div>'+
+  '<div class="fld" id="ncLoopWrap" hidden><label>循环提货<span class="req">*</span></label><select id="ncLoop" onchange="ncSync()"><option value="">请选择</option>'+
+    ['否','是'].map(function(v){return '<option'+(NC.f.loop===v?' selected':'')+'>'+v+'</option>'}).join('')+'</select></div>'+
+  '<div class="fld"><label id="ncDateLb">预计提货日期<span class="req">*</span></label><input type="date" id="ncDate" value="'+esc(NC.f.date||'')+'" oninput="NC.f.date=this.value"></div>'+
+  '<div class="fld" id="ncPlaceWrap" hidden><label>提货地<span class="req">*</span></label><input id="ncPlace" placeholder="输入提货地" value="'+esc(NC.f.place||'')+'" oninput="NC.f.place=this.value"></div>'+
+  '<div class="fld"><label>委托备注</label><input id="ncRemark" placeholder="选填" value="'+esc(NC.f.remark||'')+'" oninput="NC.f.remark=this.value"></div>'+
+  '</div>'+
+  '<div class="card" style="margin-top:10px"><div class="fold-h"><span>商品明细</span><span class="tiny muted" id="ncLineCount"></span></div><div class="fold-c ml-list" id="ncLineList"></div></div>'+
+  '<div class="card" style="margin-top:10px" id="ncInfo"><div class="fold-h"><span>提货信息</span>'+
+   '<span style="display:flex;gap:6px">'+
+    '<button class="btn ghost" style="height:26px;font-size:11.5px;padding:0 6px" id="ncCtBtn" onclick="ncOpenContacts()" hidden>常用信息</button>'+
+    '<button class="btn ghost" style="height:26px;font-size:11.5px;padding:0 6px" id="ncAddInfo" onclick="ncAddInfo()">＋ 添加一行</button>'+
+   '</span></div>'+
+   '<div class="recog"><button type="button" class="recog-trigger" onclick="ncOpenRecog()">'+
+     '<span class="txt">粘贴姓名 / 电话 / 身份证 / 车牌，快速识别</span><span class="go">识别 ›</span></button></div>'+
+   '<div class="fold-c ml-list" id="ncInfoList"></div></div>'+
+  '<div class="card card-pad" style="margin-top:10px"><div class="fold-h" style="padding:0 0 8px"><span>附件</span></div>'+
+   '<div class="static txt-red" onclick="toast(\'演示：选择文件\')">＋ 上传附件（选填）</div></div>'+
+  '<div class="footbar"><button class="btn" onclick="ncDraftSave()">'+(NC.editId?'保存修改':'保存草稿')+'</button>'+
+   (NC.editNoSubmit?'':'<button class="btn primary" onclick="ncSubmit()">'+(NC.editMode==='chg'?'提交变更':'提交')+'</button>')+'</div></div>';
+}
+function ncStep(n){NC.step=n;$('nc1').hidden=n!==1;$('nc2').hidden=n!==2;
+  [1,2].forEach(function(i){var s=$('ncS'+i);s.className='st '+(n===i?'on':(n>i?'done':''));
+    s.querySelector('i').textContent=n>i?'✓':i});
+  if(n===2){ncSync();ncRenderInfo()}}
+function npQuery(){npSyncPicked();state.npQuery.key=$('qnpKey').value.trim();render()}
+function openNpFilter(){var q=state.npQuery,names=[],sups=[];
+  CONTRACTS.forEach(function(c){if(sups.indexOf(c.supplier)<0)sups.push(c.supplier);
+    c.goods.forEach(function(g){if(names.indexOf(g.name)<0)names.push(g.name)})});
+  $('sheetHost').innerHTML='<div class="mask" onclick="closeSheet()"><div class="sheet" onclick="event.stopPropagation()">'+
+   '<div class="sh"><b>筛选条件</b><button class="x" onclick="closeSheet()">×</button></div><div class="sb">'+
+   '<div class="qsec">合同信息</div><div class="ios-group">'+
+    iosRow('供应商','<select id="nfSupplier"><option value="">全部</option>'+
+      sups.map(function(v){return '<option'+(q.supplier===v?' selected':'')+'>'+esc(v)+'</option>'}).join('')+'</select>',true)+
+    iosRow('商品名称','<select id="nfGoods"><option value="">全部</option>'+
+      names.map(function(v){return '<option'+(q.goods===v?' selected':'')+'>'+v+'</option>'}).join('')+'</select>',true)+
+   '</div></div><div class="sf"><button class="btn" onclick="npFilterReset()">重置</button>'+
+   '<button class="btn primary" onclick="npFilterApply()">确定</button></div></div></div>'}
+function npFilterApply(){var q=state.npQuery;npSyncPicked();
+  q.supplier=$('nfSupplier').value;q.goods=$('nfGoods').value;closeSheet();render()}
+function npFilterReset(){state.npQuery={key:state.npQuery.key,supplier:'',goods:''};render();openNpFilter()}
+/* 委托单号：WT + 年月 + 4 位流水，与列表中既有单据同规则 */
+function ncNewNo(){
+  var d=new Date(),ym=String(d.getFullYear()).slice(2)+('0'+(d.getMonth()+1)).slice(-2),mx=0;
+  COMMISSIONS.forEach(function(x){var m=/^WT(\d{4})-(\d+)$/.exec(x.id);
+    if(m&&m[1]===ym)mx=Math.max(mx,Number(m[2]))});
+  return 'WT'+ym+'-'+('000'+(mx+1)).slice(-4)}
+function ncStamp(){var d=new Date(),p=function(n){return ('0'+n).slice(-2)};
+  return p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())}
+/* 明细行数量：车次模式按车次汇总，其余取明细填写值 */
+function ncLineQty(i){
+  if(ncPerCar())return NC.infos.filter(function(r){return (Number(r.line)||0)===i})
+    .reduce(function(s,r){return s+(Number(r.qty)||0)},0);
+  return Number(NC.lines[i]&&NC.lines[i].qty)||0}
+/* 存盘：下一步即建草稿占号，之后基础信息 / 提货信息的修改都同步回同一张单 */
+function ncSaveDraft(){
+  if(!NC.no)NC.no=ncNewNo();
+  var rec=COMMISSIONS.filter(function(x){return x.id===NC.no})[0];
+  var goods=NC.lines.map(function(l){return l.n}).filter(function(v,i,a){return a.indexOf(v)===i}).join('、')||'—';
+  var ct=[];NC.lines.forEach(function(l){if(l.c&&ct.indexOf(l.c)<0)ct.push(l.c)});
+  var c0=CONTRACTS.filter(function(c){return c.no===(NC.lines[0]||{}).c})[0]||{};
+  if(!rec){
+    rec={id:NC.no,status:'draft',ver:1,type:'—',out:'未出仓',recv:'无',goods:goods,qty:0,shipped:0,received:0,
+      contracts:ct.length>1?ct[0]+' 等 '+ct.length+' 份':(ct[0]||'—'),supplier:c0.supplier||'—',
+      buyer:c0.buyer||'厦门象屿农产有限公司',date:today(),time:ncStamp(),remark:'',place:'—',pkg:'—',
+      assign:'—',loop:'—',lines:[],infos:[],files:[],
+      history:[{t:ncStamp(),x:'保存草稿，系统生成委托单号',k:'ok'}]};
+    COMMISSIONS.unshift(rec)}
+  var t=$('ncType').value;
+  rec.type=t||rec.type||'—';
+  rec.goods=goods;
+  rec.contracts=ct.length>1?ct[0]+' 等 '+ct.length+' 份':(ct[0]||'—');
+  if(t)rec.pkg=$('ncPkg').value||'—';
+  rec.assign=t==='自提'?ncAssignV():'—';
+  rec.loop=(t==='自提'&&ncAssignV()==='不指定')?($('ncLoop').value||'—'):'—';
+  rec.place=t==='自提'?($('ncPlace').value||'—'):'—';
+  rec.date=$('ncDate').value||rec.date||today();
+  rec.lines=NC.lines.map(function(l,i){
+    var g0=((CONTRACTS.filter(function(c){return c.no===l.c})[0]||{}).goods||[])
+      .filter(function(g){return g.name===l.n&&g.batch===l.b})[0]||{};
+    return {c:l.c,n:l.n,s:l.s,b:l.b,q:ncLineQty(i),p:l.p,av:l.av,d:g0.date||'—'}});
+  rec.infos=NC.infos.map(function(r){
+    return {n:r.n||'',ph:r.ph||'',id:r.id||'',car:r.car||'',trailer:r.trailer||'',assignee:r.assignee||'',
+      line:r.line,q:Number(r.qty)||0,d:r.date||'',pl:r.addr||'',remark:r.remark||''}});
+  rec.qty=rec.lines.reduce(function(s,l){return s+(Number(l.q)||0)},0);
+  return rec}
+function ncDraftSave(){
+  ncSaveDraft();
+  if(NC.editId){
+    var rec=COMMISSIONS.filter(function(x){return x.id===NC.no})[0];
+    if(rec)rec.history.push({t:ncStamp(),x:(NC.editMode==='chg'?'保存变更编辑内容':'保存编辑内容'),k:''});
+    toast('修改已保存，委托单号 '+NC.no)
+  }else toast('草稿已保存，委托单号 '+NC.no)
+}
+/* 合同行直接发起：带入该商品建草稿、生成委托单号，并跳到「填写提货信息」 */
+function ncFromGoods(cno,gi){
+  var c=CONTRACTS.filter(function(x){return x.no===cno})[0];if(!c)return;
+  var g=(c.goods||[])[gi];if(!g)return;
+  if(!(g.avail>0)){toast('该商品可提数量为 0，不可发起');return}
+  NC=ncEmpty();                                   /* 从合同行发起：重置上次填写的步骤与表单快照 */
+  NC.lines=[{c:c.no,n:g.name,s:g.spec,b:g.batch,p:g.price,av:g.avail,qty:'',box:''}];
+  NC.infos=[{}];
+  go('newC');                                     // 渲染新建页
+  ncSaveDraft();                                  // 建草稿并占号
+  ncStep(2);                                      // 直接进入第二步
+  if($('ncNoLb'))$('ncNoLb').textContent=NC.no;
+  toast('已创建提货委托 '+NC.no+'，请填写提货信息')}
+function ncNext(){npSyncPicked();var cs=document.querySelectorAll('#nc1 input[name="ncpick"]:checked');
+  if(!cs.length){toast('请至少勾选一行可提货合同');return}
+  NC.lines=Array.prototype.map.call(cs,function(c){return {c:c.dataset.c,n:c.dataset.n,s:c.dataset.s,b:c.dataset.b,
+    p:Number(c.dataset.p),av:Number(c.dataset.av),qty:'',box:''}});
+  NC.infos=[{}];NC.no='';
+  ncSaveDraft();                                  // 进入下一步即存盘并生成委托单号
+  ncStep(2);
+  if($('ncNoLb'))$('ncNoLb').textContent=NC.no;
+  toast('已保存草稿，委托单号 '+NC.no)}
+var NC_BULK=['散装','包装'],NC_BOX=['集装箱','敞顶箱','包粮篷车'];
+function ncBulk(){return NC_BULK.indexOf($('ncPkg').value)>=0}
+function ncBox(){return NC_BOX.indexOf($('ncPkg').value)>=0}
+/* 提货信息列定义：编辑态与详情态共用，口径对齐网页版 infoCols（含标题、必填、控件类型） */
+function cInfoCols(type,pkg,assign,loop,lineCount,dateInBase){
+  var cols=[];
+  if(type==='转货权'){                           // 货转：转入单位虚拟只读 + 联系人 / 联系电话（选填）
+    cols.push({k:'unit',l:'转入单位',ro:1,v:'厦门象屿农产有限公司'});
+    cols.push({k:'n',l:'联系人'});
+    cols.push({k:'ph',l:'联系电话'});
+    return cols}
+  if(type==='自提'){
+    var pc=loop!=='是'&&assign==='不指定';        // 车次模式：日期与数量按车次维护
+    var person=[{k:'n',l:'提货人',req:1},{k:'ph',l:'联系方式',req:1},{k:'id',l:'身份证',req:1}];
+    var veh=assign==='指定车队'?[{k:'assignee',l:'承运车队',req:1}]   // 车队安排车辆，不填车船/挂车
+      :assign==='指定联系人'?[]                                      // 指定联系人：仅人员信息
+      :[{k:'car',l:'车船号',req:1},{k:'trailer',l:'挂车号'}];
+    if(pc){
+      cols=cols.concat(veh,person);                /* 车船号 → 挂车号 → 提货人 → 联系方式 → 身份证 */
+      cols.push({k:'line',l:'品名',sel:1,req:lineCount>1});
+      cols.push({k:'qty',l:'提货数量',req:1,num:1});
+      if(!dateInBase)cols.push({k:'date',l:'预计提货日期',date:1,req:1});
+    }else{
+      cols=cols.concat(veh,person)}
+    return cols}
+  if(type==='配送'){
+    cols.push({k:'n',l:'联系人',req:1});
+    cols.push({k:'ph',l:'联系电话',req:1});
+    cols.push({k:'addr',l:'配送地点',req:1})}
+  return cols}
+/* 提货信息字段（编辑态）：取值来源为当前表单 */
+function ncInfoFields(){
+  return cInfoCols($('ncType').value,$('ncPkg').value,ncAssignV(),ncLoopOn()?'是':'否',NC.lines.length,ncDateInBase())}
+function ncAssignV(){var a=$('ncAssign').value;return a==='指定联系人'||a==='指定车队'?a:'不指定'}
+function ncLoopOn(){return $('ncLoop').value==='是'}
+function ncPerCar(){return $('ncType').value==='自提'&&!ncLoopOn()&&ncAssignV()==='不指定'}
+/* 提货日期：车次模式（自提+不指定+非循环，散粮/箱类均适用）按车次在提货信息维护，
+   基础信息只读并自动归集最早一车日期；其余一律在基础信息维护 */
+function ncDateInBase(){return $('ncType').value!=='转货权'&&!ncPerCar()}
+/* 车次模式：把提货信息里最早的车次日期回填到基础信息 */
+function ncDateRollup(){
+  if(!ncPerCar())return;
+  var ds=NC.infos.map(function(r){return r.date}).filter(Boolean).sort();
+  $('ncDate').value=ds[0]||''}
+function ncSync(){var t=$('ncType').value,av=$('ncAssign').value,lv=$('ncLoop').value,bulk=ncBulk(),box=ncBox();
+  var lock=!t||t!=='自提';
+  $('ncAssign').innerHTML='<option value="">请选择</option><option>不指定</option><option>指定联系人</option>'+
+    '<option'+(bulk?' disabled':'')+'>指定车队</option>';
+  if(bulk&&av==='指定车队')av='不指定';
+  if(lock)av='';
+  $('ncAssign').value=av;$('ncAssign').disabled=lock;
+  $('ncAssignWrap').hidden=lock||t==='转货权';
+  /* 循环提货：仅「自提 + 指定提货人=不指定」时显示；
+     指定联系人 / 指定车队由对方安排车次、不存在循环，配送 / 转货权整字段隐藏，切离时清空须重选 */
+  var showLoop=!lock&&av==='不指定';
+  var lockLoop=!showLoop||box;                 /* 箱类包装：固定「否」且不可编辑 */
+  $('ncLoop').disabled=lockLoop;
+  $('ncLoop').value=!showLoop?'':(box?'否':lv);
+  $('ncLoopWrap').hidden=!showLoop;
+  $('ncPlaceWrap').hidden=t!=='自提';
+  var byCar=ncPerCar();                        // 车次模式：日期按车次在提货信息维护
+  $('ncDateLb').innerHTML=(t==='转货权'?'期望转货权日期':(t==='配送'?'期望配送日期':'预计提货日期'))+
+    (byCar?'':'<span class="req">*</span>');
+  $('ncDateLb').title=byCar?'车次提货（自提+不指定+非循环）：日期按车次在提货信息维护，此处自动归集最早一车日期，不可录入':'';
+  $('ncDate').readOnly=byCar;
+  if(byCar)ncDateRollup();
+  ncRenderLines();
+  capsRefresh();
+  if($('ncInfoList')&&!$('nc2').hidden)ncRenderInfo();
+  NC.f={pkg:$('ncPkg').value,type:t,assign:$('ncAssign').value,loop:$('ncLoop').value,
+    date:$('ncDate').value,place:$('ncPlace').value,remark:($('ncRemark')||{}).value||''}}
+function ncSubmit(){var t=$('ncType').value;
+  if(!t){toast('请选择提货类型');return}
+  if(!$('ncPkg').value){toast('请选择包装方式');return}
+  if(t==='自提'&&!$('ncAssign').value){toast('请选择指定提货人');return}
+  if(t==='自提'&&ncAssignV()==='不指定'&&!$('ncLoop').value){toast('请选择循环提货');return}
+  if(t==='自提'&&!$('ncPlace').value){toast('请填写提货地');return}
+  if(ncDateInBase()&&!$('ncDate').value){toast('请填写日期');return}
+  if(t==='转货权'&&NC.infos.length>1)NC.infos=NC.infos.slice(0,1);
+  if(t!=='转货权'){
+    for(var i=0;i<NC.infos.length;i++){
+      var fs=ncInfoFields(),miss=fs.filter(function(f){return f.req&&!String(NC.infos[i][f.k]||'').trim()});
+      if(miss.length){toast('提货信息 '+(i+1)+'：请填写'+miss[0].l);ncRenderInfo();return}
+    }
+  }
+  var rec=ncSaveDraft();
+  if(NC.editId&&NC.editMode==='chg'){
+    rec.status='chg';
+    rec.ver=(Number(rec.ver)||1)+1;
+    rec.history.push({t:ncStamp(),x:'提交变更，等待审批，版本 v'+rec.ver,k:'hot'});
+    back();toast('变更已提交，委托单号 '+NC.no+'，等待审批');return}
+  if(NC.editId){
+    if(rec.status==='draft'){
+      rec.status='active';
+      rec.history.push({t:ncStamp(),x:'提交提货委托，委托单号 '+NC.no,k:'ok'});
+      back();toast('提交成功，委托单号 '+NC.no+'，已生成存证并推送 ERP');return}
+    rec.history.push({t:ncStamp(),x:'保存驳回修改',k:''});
+    back();toast('修改已保存，委托单号 '+NC.no);return}
+  if(rec.status==='active'){toast('委托单 '+NC.no+' 已提交，请勿重复提交');return}
+  rec.status='active';
+  rec.history.push({t:ncStamp(),x:'提交提货委托，委托单号 '+NC.no,k:'ok'});
+  toast('提交成功，委托单号 '+NC.no+'，已生成存证并推送 ERP')}
+function ncTotalQty(){return ncPerCar()?NC.infos.reduce(function(s,r){return s+(Number(r.qty)||0)},0):
+  NC.lines.reduce(function(s,l){return s+(Number(l.qty)||0)},0)}
+function ncTotalAmt(){return ncPerCar()?NC.infos.reduce(function(s,r){var l=NC.lines[Number(r.line)||0]||NC.lines[0];
+  return s+(Number(r.qty)||0)*(Number(l&&l.p)||0)},0):
+  NC.lines.reduce(function(s,l){return s+(Number(l.qty)||0)*(Number(l.p)||0)},0)}
+function ncRefreshTotal(){if($('ncTotal'))$('ncTotal').textContent=fmt(ncTotalQty())+' 吨 / '+money(ncTotalAmt())+' 元'}
+function ncRenderLines(){var pc=ncPerCar(),box=ncBox();
+  var list=NC.lines.length?NC.lines:[{c:'HT2609-0118',n:'豆粕 M2609',s:'粗蛋白≥43%',b:'B2609-07',p:3280,av:600,qty:'',box:''}];
+  $('ncLineCount').textContent='共 '+list.length+' 行'+(pc?' · 数量按车次合计':'');
+  $('ncLineList').innerHTML=list.map(function(l,i){return '<div class="mline">'+
+    '<div class="ml-top"><span class="pn">'+l.c+'</span><span class="tag green">可提 '+fmt(l.av)+' 吨</span></div>'+
+    '<div class="ml-meta">'+esc(l.n)+' · '+esc(l.s)+' · '+esc(l.b)+'</div><div class="ml-grid">'+
+    '<div class="ml-f hz"><label>单价（元/吨）</label><div class="static num">'+money(l.p)+'</div></div>'+
+    (pc?'<div class="ml-f hz"><label>提货数量（吨）</label><div class="static num">按车次合计</div></div>':
+      '<div class="ml-f hz"><label>提货数量（吨）<span class="req">*</span></label><input type="number" max="'+l.av+'" placeholder="≤'+l.av+'" value="'+esc(l.qty)+'" oninput="NC.lines['+i+'].qty=this.value;ncRefreshTotal()"></div>')+
+    (box?'<div class="ml-f hz"><label>箱数</label><input type="number" value="'+esc(l.box)+'" oninput="NC.lines['+i+'].box=this.value"></div>':'')+
+    '</div></div>'}).join('');
+  ncRefreshTotal()}
+function ncInfoCanAdd(){var t=$('ncType').value;return t==='自提'&&(ncPerCar()||ncLoopOn())&&ncAssignV()!=='指定联系人'}
+function ncInfoCanAdd(){var t=$('ncType').value;return t==='自提'&&(ncPerCar()||ncLoopOn())&&ncAssignV()!=='指定联系人'}
+/* 提货信息的字段结构由 包装方式/提货类型/指定提货人/循环提货 决定，
+   这些未选齐前不渲染提货信息区域，避免字段先出现后又变 */
+function ncInfoReady(){var t=$('ncType').value;
+  if(!t||!$('ncPkg').value)return false;
+  if(t==='自提'){
+    if(!$('ncAssign').value)return false;
+    return ncAssignV()!=='不指定'||!!$('ncLoop').value;   // 循环提货仅「不指定」时才有该字段
+  }
+  return true}
+function ncRenderInfo(){var box=$('ncInfo');
+  if(!ncInfoReady()){                             // 控制项未选齐：整块区域先不显示
+    if(box)box.hidden=true;
+    if($('ncInfoList'))$('ncInfoList').innerHTML='';
+    return}
+  if(box)box.hidden=false;
+  var t=$('ncType').value,fs=ncInfoFields(),pc=ncPerCar(),canAdd=ncInfoCanAdd();
+  $('ncAddInfo').hidden=!canAdd;
+  if($('ncCtBtn'))$('ncCtBtn').hidden=!(t==='自提'||t==='配送');   /* 转货权用收货信息，不走常用联系人 */
+  $('ncInfoList').innerHTML=NC.infos.map(function(info,i){return '<div class="mline">'+
+    '<div class="ml-top"><span class="pn">提货信息 '+(i+1)+'</span>'+
+    '<span style="display:flex;align-items:center;gap:10px">'+
+     (canAdd?'<button class="del" onclick="ncDelInfo('+i+')">删除</button>':'')+
+    '</span></div><div class="ml-grid nc-info-grid">'+
+    fs.map(function(f){var v=info[f.k]||'';
+      /* 品名：明细仅一条时默认对应该条（直接展示）；多条须显式选择，避免「看起来已选、校验却说未填」 */
+      var ctrl=f.sel?(NC.lines.length<=1
+          ?'<div class="static">'+esc((NC.lines[0]||{}).n||'—')+'</div>'
+          :'<select id="nci'+i+'-'+f.k+'" onchange="NC.infos['+i+'].'+f.k+'=this.value">'+
+            (v===''?'<option value="" selected>请选择品名</option>':'')+
+            NC.lines.map(function(l,j){return '<option value="'+j+'"'+(v===String(j)?' selected':'')+'>'+esc(l.n)+'</option>'}).join('')+
+            '</select>'):
+        f.ro?'<div class="static">'+f.v+'</div>':'<input '+(f.num?'type="number"':(f.date?'type="date"':''))+
+        ' value="'+esc(v)+'" placeholder="'+(f.ph||'')+'" oninput="NC.infos['+i+'].'+f.k+'=this.value'+
+        (f.k==='qty'&&pc?';ncRefreshTotal()':'')+(f.k==='date'?';ncDateRollup()':'')+'">';
+      return '<div class="ml-f hz"><label>'+f.l+(f.req?'<span class="req">*</span>':'')+'</label>'+ctrl+'</div>'}).join('')+
+    '</div></div>'}).join('');
+  ncDateRollup();
+  capsRefresh()}                                  /* 提货信息渲染后再转胶囊：品名等少选项字段可直接点选 */
+/* 快速识别：内容较多，改为点击入口后弹层多行输入 */
+function ncOpenRecog(){
+  $('sheetHost').innerHTML='<div class="mask" onclick="closeSheet()">'+
+   '<div class="sheet" onclick="event.stopPropagation()">'+
+    '<div class="sh"><b>快速识别提货信息</b>'+
+     '<button class="btn ghost" style="height:26px;font-size:11.5px;padding:0 8px" onclick="closeSheet()">关闭</button></div>'+
+    '<div class="recog-body">'+
+     '<textarea id="ncRecogTa" placeholder="每行一条，例如：&#10;王志强 13851628891 320104199003121234 苏F·6D2K7 苏F·T118&#10;李红梅 13901586642 320104199210238765 皖M·8K336"></textarea>'+
+     '<div class="recog-tip">可识别：提货人 / 联系人、联系方式、身份证、车船号、挂车号、配送地点（格式如“地址：xxx”）；<b>不含数量与备注</b>。自提时按车号 / 提货人匹配，遇到新的车号或提货人自动新增一行；其他类型按行顺序填入。</div>'+
+    '</div>'+
+    '<div class="sf"><button class="btn" onclick="closeSheet()">取消</button>'+
+     '<button class="btn primary" onclick="ncRecognize()">识别并填入</button></div>'+
+   '</div></div>';
+}
+/* 单行解析：与网页版 parseExpressLine 同口径（支持打码身份证、固定电话、两辆车、地址、姓名） */
+function ncParseLine(line){
+  var s=String(line||'').trim();if(!s)return null;
+  var r={},rest=s;
+  function cut(re){var m=rest.match(re);
+    if(m)rest=(rest.slice(0,m.index)+' '+rest.slice(m.index+m[0].length)).replace(/\s{2,}/g,' ');
+    return m?m[0]:''}
+  r.id=cut(/\d{1,6}\*{2,}\d{4}|\d{17}[\dXx]|\d{15}/);                 /* 支持打码身份证 */
+  r.ph=cut(/1[3-9]\d{9}|0\d{2,3}-\d{7,8}/);
+  var plates=[];
+  rest=rest.replace(/[\u4e00-\u9fa5][A-HJ-NP-Z][A-Z]?·?[A-HJ-NP-Z0-9]{4,5}/g,function(p){plates.push(p);return ' '});
+  if(plates[0])r.car=plates[0];
+  if(plates[1])r.trailer=plates[1];                                   /* 第二个车牌视为挂车号 */
+  var am=rest.match(/(?:配送地点|收货地址|地址|地点)[：:]\s*([^\s，,。；;]+)/);
+  if(am){r.addr=am[1];rest=rest.replace(am[0],' ')}
+  var lm=rest.match(/(?:提货人|联系人|收货人)[：:]?\s*([\u4e00-\u9fa5·]{2,4})/);
+  if(lm){r.n=lm[1];rest=rest.replace(lm[0],' ')}
+  var nm=rest.match(/[\u4e00-\u9fa5·]{2,4}/);                          /* 剩余首个 2-4 位中文 = 姓名 */
+  if(nm)r.n=r.n||nm[0];
+  return (r.n||r.ph||r.id||r.car)?r:null}
+/* 按行填入：自提按车号 / 提货人匹配，遇到新的自动补行；其他类型按行顺序填入；数量 / 备注不填 */
+function ncApplyRows(rows){
+  if(!rows.length){toast('未识别出有效的提货信息');return}
+  var fs=ncInfoFields(),colL={};
+  fs.forEach(function(f){colL[f.k]=f.l});
+  var keys=fs.map(function(f){return f.k})
+    .filter(function(k){return ['n','ph','id','car','trailer','addr'].indexOf(k)>=0});
+  var self=$('ncType').value==='自提',canAdd=ncInfoCanAdd(),cnt=0,cell={},used={};
+  function blank(r){return !keys.some(function(k){return r[k]&&String(r[k]).trim()})}
+  function put(t,p){keys.forEach(function(k){
+    if(p[k]){t[k]=p[k];cell[k]=(cell[k]||0)+1}})}
+  if(self){
+    rows.forEach(function(p){
+      var idx=-1,i;
+      if(p.car)for(i=0;i<NC.infos.length;i++){
+        if(!used[i]&&NC.infos[i].car===p.car){idx=i;break}}
+      if(idx<0&&p.n)for(i=0;i<NC.infos.length;i++){
+        if(!used[i]&&NC.infos[i].n===p.n){idx=i;break}}
+      if(idx<0)for(i=0;i<NC.infos.length;i++){
+        if(!used[i]&&blank(NC.infos[i])){idx=i;break}}
+      if(idx<0&&canAdd){NC.infos.push({});idx=NC.infos.length-1}
+      if(idx<0)return;
+      used[idx]=true;put(NC.infos[idx],p);cnt++})
+  }else{
+    while(NC.infos.length<rows.length&&canAdd)NC.infos.push({});
+    rows.forEach(function(p,i){
+      if(i>=NC.infos.length)return;
+      put(NC.infos[i],p);cnt++})}
+  closeSheet();ncRenderInfo();
+  var sum=keys.filter(function(k){return cell[k]})
+    .map(function(k){return (colL[k]||k)+' '+cell[k]}).join(' · ');
+  toast('识别 '+cnt+' 行并填入'+(sum?'：'+sum:''))}
+function ncRecognize(){var el=$('ncRecogTa'),txt=((el&&el.value)||'').trim();
+  if(!txt){toast('请粘贴或输入提货信息文字');return}
+  var rows=txt.split('\n').map(function(l){return ncParseLine(l)}).filter(Boolean);
+  ncApplyRows(rows)}
+/* ============ 常用联系人（对齐网页版：查询 / 多选 / 新增保存 / 从第 1 行顺序填入） ============ */
+var CONTACTS=[
+  {name:'王志强',phone:'13851628891',idcard:'3206**********1234',plate:'苏F·6D2K7',trailer:'苏F·G821'},
+  {name:'李红梅',phone:'13901586642',idcard:'3205**********2231',plate:'皖M·8K336',trailer:''},
+  {name:'陈国平',phone:'13770913356',idcard:'3211**********4567',plate:'苏F·3A8C9',trailer:'苏F·G907'},
+  {name:'孙建国',phone:'13605123456',idcard:'3201**********1021',plate:'苏F·2H3K9',trailer:'苏F·G102'},
+  {name:'周晓东',phone:'13705123457',idcard:'3201**********1022',plate:'苏F·7M8N3',trailer:''},
+  {name:'吴丽华',phone:'13805123458',idcard:'3202**********2031',plate:'皖M·3P4Q5',trailer:'皖M·H201'},
+  {name:'郑海峰',phone:'13905123459',idcard:'3202**********2032',plate:'苏F·9R1T2',trailer:''},
+  {name:'冯玉兰',phone:'13505123460',idcard:'3203**********3041',plate:'苏F·4U5V6',trailer:'苏F·G302'},
+  {name:'陈志远',phone:'13605123461',idcard:'3203**********3042',plate:'苏F·6W7X8',trailer:''},
+  {name:'褚秀英',phone:'13705123462',idcard:'3204**********4051',plate:'皖M·8Y9Z1',trailer:'皖M·H401'},
+  {name:'卫国强',phone:'13805123463',idcard:'3204**********4052',plate:'苏F·1A2B3',trailer:''},
+  {name:'蒋敏',phone:'13905123464',idcard:'3205**********5061',plate:'苏F·3C4D5',trailer:'苏F·G501'},
+  {name:'沈丽娟',phone:'13505123465',idcard:'3205**********5062',plate:'苏F·5E6F7',trailer:''},
+  {name:'韩雪峰',phone:'13605123466',idcard:'3206**********6071',plate:'皖M·7G8H9',trailer:'皖M·H601'},
+  {name:'杨春梅',phone:'13705123467',idcard:'3206**********6072',plate:'苏F·9J1K2',trailer:''},
+  {name:'朱建华',phone:'13805123468',idcard:'3207**********7081',plate:'苏F·2L3M4',trailer:'苏F·G701'},
+  {name:'秦永贵',phone:'13905123469',idcard:'3207**********7082',plate:'苏F·4N5P6',trailer:''},
+  {name:'尤秀兰',phone:'13505123470',idcard:'3208**********8091',plate:'皖M·6Q7R8',trailer:'皖M·H801'},
+  {name:'许文才',phone:'13605123471',idcard:'3208**********8092',plate:'苏F·8S9T1',trailer:''},
+  {name:'何淑珍',phone:'13705123472',idcard:'3209**********9011',plate:'苏F·1U2V3',trailer:'苏F·G901'},
+  {name:'吕志明',phone:'13805123473',idcard:'3209**********9012',plate:'苏F·3W4X5',trailer:''},
+  {name:'施桂花',phone:'13905123474',idcard:'3210**********0121',plate:'皖M·5Y6Z7',trailer:'皖M·H101'},
+  {name:'张海涛',phone:'13505123475',idcard:'3210**********0122',plate:'苏F·7A8B9',trailer:''},
+  {name:'曹艳',phone:'13605123476',idcard:'3211**********1131',plate:'苏F·9C1D2',trailer:'苏F·G111'},
+  {name:'严小平',phone:'13705123477',idcard:'3211**********1132',plate:'苏F·2E3F4',trailer:''},
+  {name:'唐国华',phone:'13805123478',idcard:'3212**********2141',plate:'皖M·4G5H6',trailer:'皖M·H121'},
+  {name:'毛秀凤',phone:'13905123479',idcard:'3212**********2142',plate:'苏F·6J7K8',trailer:''},
+  {name:'戴文军',phone:'13505123480',idcard:'3213**********3151',plate:'苏F·8L9M1',trailer:'苏F·G131'}
+];
+/* 常用提货信息：整行模板（车船号 / 挂车号 / 提货人 / 联系方式 / 身份证 / 品名 / 数量） */
+/* 常用库：提货信息（自提）与配送信息（配送）两套，字段与提货信息区一一对应
+   两个入口：新建提货委托 → 抽屉（勾选填入）；我的 → 常用提货信息（独立页面，新增/编辑/删除） */
+var DELIVS=[
+  {name:'李经理',phone:'13905120011',addr:'厦门市海沧区新阳工业区 1 号库'},
+  {name:'王主管',phone:'13805120022',addr:'厦门市湖里区高崎北路 88 号'},
+  {name:'张经理',phone:'13705120033',addr:'漳州市龙文区蓝田工业区 6 号仓'},
+  {name:'刘工',phone:'13605120044',addr:'泉州市晋江市安海镇桥头工业区 12 号'},
+  {name:'陈主任',phone:'13505120055',addr:'福州市马尾区亭江镇长洋路 3 号'},
+  {name:'赵经理',phone:'13905120066',addr:'厦门市同安区西柯镇美山路 45 号'}
+];
+var NCT={kw:'',pick:[],tab:'pick',manage:false,edit:-1};
+function ncCtData(){return NCT.tab==='deliv'?DELIVS:CONTACTS}
+function ncCtMatch(){
+  var kw=NCT.kw.trim().toLowerCase();
+  if(NCT.tab==='deliv')return DELIVS.filter(function(d){
+    return !kw||(d.name+d.phone+d.addr).toLowerCase().indexOf(kw)>=0});
+  return CONTACTS.filter(function(c){
+    return !kw||(c.name+c.phone+c.plate+c.trailer).toLowerCase().indexOf(kw)>=0})}
+function ncRenderContacts(){
+  var box=$('ncCtList');if(!box)return;
+  var list=ncCtMatch(),deliv=NCT.tab==='deliv';
+  box.innerHTML=list.length?list.map(function(o){
+    var i=ncCtData().indexOf(o),on=NCT.pick.indexOf(i)>=0;
+    var sub=deliv
+      ?(esc(o.phone)+' · '+esc(o.addr))
+      :(esc(o.phone)+(o.plate?' · '+esc(o.plate):'')+(o.trailer?' / '+esc(o.trailer):'')+
+        (o.idcard?' · '+esc(o.idcard):''));
+    var body='<span class="ct-b"><b>'+esc(o.name)+'</b><span class="tiny muted">'+sub+'</span></span>';
+    if(NCT.manage){                                /* 管理：姓名行 + 右侧编辑/删除，信息分行避免折行 */
+      var meta='';
+      if(deliv){meta='<div class="cm-sub"><span class="k">地点</span>'+esc(o.addr)+'</div>'}
+      else{
+        var veh=(o.plate||'')+(o.trailer?' / 挂 '+o.trailer:'');
+        if(veh)meta+='<div class="cm-sub"><span class="k">车船</span>'+esc(veh)+'</div>';
+        if(o.idcard)meta+='<div class="cm-sub"><span class="k">证件</span>'+esc(o.idcard)+'</div>'}
+      return '<div class="cm-item'+(NCT.edit===i?' on':'')+'">'+
+        '<div class="cm-h"><b>'+esc(o.name)+'</b>'+
+         '<span class="cm-ops">'+
+          '<button onclick="ncCtEdit('+i+')">编辑</button>'+
+          '<button class="rm" onclick="ncCtDel('+i+')">删除</button></span></div>'+
+        '<div class="cm-sub tel">'+esc(o.phone)+'</div>'+meta+'</div>'}
+    if(deliv)                                      /* 配送只有一行提货信息：单选，换选即替换 */
+      return '<label class="ct-row"><input type="radio" name="ncCtDeliv"'+(on?' checked':'')+
+        ' onchange="ncCtToggle('+i+',true)">'+body+'</label>';
+    return '<label class="ct-row"><input type="checkbox"'+(on?' checked':'')+
+      ' onchange="ncCtToggle('+i+',this.checked)">'+body+'</label>'}).join('')
+    :'<div class="empty tiny" style="padding:18px 0">'+(NCT.kw?'没有匹配的记录':'暂无记录，可在下方新增')+'</div>';
+  if($('ncCtCnt'))$('ncCtCnt').textContent=NCT.manage
+    ?(list.length?'共 '+list.length+' 条':'')
+    :(NCT.pick.length
+      ?(deliv?'已选 1 条，改选其他项即替换':'已选 '+NCT.pick.length+' 条，从第 1 行起顺序填入')
+      :(deliv?'单选：选中一条后填入第 1 行（联系人、电话、配送地点）'
+        :'勾选后提货人、联系方式、身份证与车船号一并填入'))}
+function ncCtKw(v){NCT.kw=v||'';ncRenderContacts()}
+function ncCtToggle(i,on){
+  if(NCT.tab==='deliv'){NCT.pick=on?[i]:[]}       /* 配送：单选，只保留最新一条 */
+  else{var k=NCT.pick.indexOf(i);
+    if(on){if(k<0)NCT.pick.push(i)}else if(k>=0)NCT.pick.splice(k,1)}
+  ncRenderContacts()}
+/* 页签：抽屉内局部重绘；管理页面整页重绘 */
+function ncCtTab(t){
+  if(NCT.tab===t)return;
+  NCT.tab=t;NCT.pick=[];NCT.kw='';NCT.edit=-1;
+  var c=cur();
+  if(c&&c.p==='contacts'){render();return}
+  if($('ncCtKw')){$('ncCtKw').value='';
+    $('ncCtKw').placeholder=t==='deliv'?'搜索联系人 / 联系电话 / 配送地点':'搜索提货人 / 联系方式 / 车船号'}
+  if($('ncTabPick'))$('ncTabPick').className=(t==='deliv'?'':'on');
+  if($('ncTabDeliv'))$('ncTabDeliv').className=(t==='deliv'?'on':'');
+  if($('ncCtAddBtn'))$('ncCtAddBtn').textContent='＋ 新增'+(t==='deliv'?'配送信息':'提货信息');
+  if($('ncCtAdd'))$('ncCtAdd').hidden=true;
+  ncRenderForm();ncRenderContacts()}
+function ncCtDel(i){
+  var arr=ncCtData();
+  if(!arr[i])return;
+  arr.splice(i,1);
+  NCT.pick=[];NCT.edit=-1;
+  if($('ncCtAdd'))$('ncCtAdd').hidden=true;
+  ncRenderContacts();
+  toast('已删除')}
+/* 新增 / 编辑表单：字段随页签切换，编辑时回填；withBtn 仅用于抽屉内就地展开的场景 */
+function ncCtFormFields(withBtn){
+  var deliv=NCT.tab==='deliv',e=NCT.edit>=0?(ncCtData()[NCT.edit]||{}):{};
+  return '<div class="fld"><label>'+(deliv?'联系人':'提货人')+'<span class="req">*</span></label>'+
+    '<input id="ctName" placeholder="姓名" value="'+esc(e.name||'')+'"></div>'+
+   '<div class="fld"><label>'+(deliv?'联系电话':'联系方式')+'<span class="req">*</span></label>'+
+    '<input id="ctPhone" placeholder="手机号" value="'+esc(e.phone||'')+'"></div>'+
+   (deliv
+     ?'<div class="fld"><label>配送地点<span class="req">*</span></label>'+
+      '<input id="ctAddr" placeholder="详细地址" value="'+esc(e.addr||'')+'"></div>'
+     :'<div class="fld"><label>身份证</label><input id="ctId" placeholder="选填" value="'+esc(e.idcard||'')+'"></div>'+
+      '<div class="fld"><label>车船号</label><input id="ctCar" placeholder="选填" value="'+esc(e.plate||'')+'"></div>'+
+      '<div class="fld"><label>挂车号</label><input id="ctTrailer" placeholder="选填" value="'+esc(e.trailer||'')+'"></div>')+
+   (withBtn
+     ?'<div style="display:flex;gap:8px;margin-top:10px">'+
+      '<button class="btn" onclick="ncCtCancelEdit()">取消</button>'+
+      '<button class="btn primary" style="flex:1" onclick="ncContactSave()">'+
+       (NCT.edit>=0?'保存修改':'保存并填入')+'</button></div>'
+     :'')}
+function ncRenderForm(){var el=$('ncCtAdd');if(el)el.innerHTML=ncCtFormFields(true)}
+/* 管理页的新增 / 编辑：底部抽屉承载表单 */
+function ncCtSheetOpen(){
+  var deliv=NCT.tab==='deliv',isEdit=NCT.edit>=0;
+  $('sheetHost').innerHTML='<div class="mask" onclick="ncCtSheetClose()"><div class="sheet" onclick="event.stopPropagation()">'+
+   '<div class="sh"><b>'+(isEdit?'编辑':'新增')+(deliv?'配送信息':'提货信息')+'</b>'+
+    '<button class="x" onclick="ncCtSheetClose()">×</button></div>'+
+   '<div class="sb">'+ncCtFormFields()+'</div>'+
+   '<div class="sf" style="border-top:1px solid var(--line);padding-top:12px">'+
+    '<button class="btn" onclick="ncCtSheetClose()">取消</button>'+
+    '<button class="btn primary" onclick="ncContactSave()">'+(isEdit?'保存修改':'保存')+'</button></div>'+
+  '</div></div>'}
+function ncCtSheetClose(){closeSheet();NCT.edit=-1;if($('ncCtList'))ncRenderContacts()}
+function ncCtAddOpen(){
+  NCT.edit=-1;
+  if(NCT.manage){ncCtSheetOpen();return}          /* 管理页：抽屉新增 */
+  ncRenderForm();                                 /* 选择抽屉内：就地展开表单 */
+  var el=$('ncCtAdd');if(el){el.hidden=false;if(el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'center'})}}
+function ncCtEdit(i){NCT.edit=i;ncCtSheetOpen()}
+function ncCtCancelEdit(){NCT.edit=-1;ncRenderContacts();ncRenderForm();var el=$('ncCtAdd');if(el)el.hidden=true}
+/* ===== 入口一：新建提货委托 → 抽屉（勾选后填入提货信息区） ===== */
+function ncOpenContacts(){
+  var t=$('ncType')?$('ncType').value:'';
+  NCT={kw:'',pick:[],tab:(t==='配送'?'deliv':'pick'),manage:false,edit:-1};
+  var deliv=NCT.tab==='deliv';
+  $('sheetHost').innerHTML='<div class="mask" onclick="closeSheet()"><div class="sheet" onclick="event.stopPropagation()">'+
+   '<div class="sh"><b>常用信息</b><button class="x" onclick="closeSheet()">×</button></div>'+
+   '<div class="sb">'+
+    '<div class="segtab">'+
+     '<button id="ncTabPick" class="'+(deliv?'':'on')+'" onclick="ncCtTab(\'pick\')">提货信息</button>'+
+     '<button id="ncTabDeliv" class="'+(deliv?'on':'')+'" onclick="ncCtTab(\'deliv\')">配送信息</button></div>'+
+    '<div class="sbox" style="margin-bottom:6px"><input id="ncCtKw" placeholder="'+
+      (deliv?'搜索联系人 / 联系电话 / 配送地点':'搜索提货人 / 联系方式 / 车船号')+'" oninput="ncCtKw(this.value)"></div>'+
+    '<div class="tiny muted" id="ncCtCnt" style="margin:2px 0 4px"></div>'+
+    '<div class="ct-list" id="ncCtList"></div>'+
+    '<button class="link-op" style="margin:10px 0 0" id="ncCtAddBtn" onclick="ncCtAddOpen()">＋ 新增'+
+      (deliv?'配送信息':'提货信息')+'</button>'+
+    '<div id="ncCtAdd" hidden style="margin-top:8px"></div>'+
+   '</div>'+
+   '<div class="sf"><button class="btn" onclick="closeSheet()">取消</button>'+
+    '<button class="btn primary" onclick="ncFillSel()">填入所选</button></div>'+
+  '</div></div>';
+  ncRenderContacts()}
+/* ===== 入口二：我的 → 常用提货信息（独立页面，管理） ===== */
+function ncManage(){NCT={kw:'',pick:[],tab:'pick',manage:true,edit:-1};go('contacts')}
+function vContacts(){
+  var deliv=NCT.tab==='deliv';
+  return '<div class="pg">'+
+   '<div class="segtab" style="margin-bottom:10px">'+
+    '<button id="ncTabPick" class="'+(deliv?'':'on')+'" onclick="ncCtTab(\'pick\')">提货信息</button>'+
+    '<button id="ncTabDeliv" class="'+(deliv?'on':'')+'" onclick="ncCtTab(\'deliv\')">配送信息</button>'+
+   '</div>'+
+   '<div class="sbar" style="margin-bottom:8px"><div class="sbox">'+
+    '<input id="ncCtKw" placeholder="'+(deliv?'搜索联系人 / 联系电话 / 配送地点':'搜索提货人 / 联系方式 / 车船号')+
+    '" value="'+esc(NCT.kw)+'" oninput="ncCtKw(this.value)"></div></div>'+
+   '<div class="tiny muted" id="ncCtCnt" style="margin:0 2px 8px"></div>'+
+   '<div class="card" style="padding:2px 14px"><div class="cm-list" id="ncCtList"></div></div>'+
+   '<div class="footbar"><button class="btn primary" onclick="ncCtAddOpen()">＋ 新增'+
+     (deliv?'配送信息':'提货信息')+'</button></div>'+
+  '</div>'}
+function ncFillSel(){ncFillContacts()}
+/* 填入规则：提货信息 → 提货人 / 联系方式 / 身份证 / 车船号（仅「不指定」）；配送信息 → 联系人 / 电话 / 配送地点 */
+function ncFillContacts(one){
+  var t=$('ncType').value,assign=ncAssignV(),deliv=NCT.tab==='deliv',data=ncCtData();
+  var list=one?[one]:NCT.pick.map(function(i){return data[i]}).filter(Boolean);
+  if(!list.length){toast(deliv?'请选择一条配送信息':'请先勾选提货信息');return}
+  var canAdd=ncInfoCanAdd();
+  while(NC.infos.length<list.length&&canAdd)NC.infos.push({});
+  var cnt=0;
+  list.forEach(function(o,k){
+    var r=NC.infos[k];if(!r)return;
+    r.n=o.name;r.ph=o.phone;
+    if(deliv){r.addr=o.addr}
+    else{
+      if(t==='自提'&&o.idcard)r.id=o.idcard;
+      if(t==='自提'&&assign==='不指定'){      /* 指定车队 / 联系人由对方安排车辆，不写车船号 */
+        if(o.plate)r.car=o.plate;
+        if(o.trailer)r.trailer=o.trailer}}
+    cnt++});
+  ncFillExit();
+  toast('已填入 '+cnt+' 行'+(cnt<list.length?'，另有 '+(list.length-cnt)+' 行未填：当前场景不自动增行':''))}
+function ncFillExit(){
+  var c=cur();
+  if(c&&c.p==='contacts'){back()}
+  else{closeSheet();if($('ncInfoList'))ncRenderInfo()}}
+function ncContactSave(){
+  var deliv=NCT.tab==='deliv';
+  var n=$('ctName').value.trim(),ph=$('ctPhone').value.trim();
+  if(!n||!ph){toast('请填写姓名与联系方式');return}
+  var rec;
+  if(deliv){
+    var addr=$('ctAddr').value.trim();
+    if(!addr){toast('请填写配送地点');return}
+    rec={name:n,phone:ph,addr:addr}
+  }else{
+    rec={name:n,phone:ph,idcard:$('ctId').value.trim(),plate:$('ctCar').value.trim(),trailer:$('ctTrailer').value.trim()}}
+  var arr=ncCtData(),isEdit=NCT.edit>=0&&arr[NCT.edit];
+  if(isEdit){arr[NCT.edit]=rec}else{arr.push(rec)}
+  NCT.edit=-1;
+  if(NCT.manage){
+    closeSheet();
+    ncRenderContacts();
+    toast(isEdit?'已保存修改':'已新增')
+  }else{
+    ncFillContacts(rec)}}
+function ncAddInfo(){NC.infos.push({});ncRenderInfo()}
+function ncDelInfo(i){if(NC.infos.length<=1){toast('至少保留一行提货信息');return}NC.infos.splice(i,1);ncRenderInfo()}
+
+/* ================= 发起收货确认（操作类 · 独立原型） ================= */
+var NR={no:'',gi:null};                       /* 收货确认只对应一条合同行（单一品名） */
+function vNewReceipt(){NR={no:'',gi:null};return '<div class="pg fill">'+
+ '<div class="form">'+
+  '<div class="fld"><label>关联合同行<span class="req">*</span></label><input id="nrShip" placeholder="输入合同号 / 品名 / 规格 / 批次过滤" oninput="nrFilter()"></div>'+
+  '<div id="nrShipList" class="card" style="margin:-4px 0 6px;display:none;max-height:250px;overflow:auto"></div>'+
+  '<div class="fld" id="nrLineWrap" hidden><label>品名</label><div class="static" id="nrLine">—</div></div>'+
+  '<div class="fld"><label>确认日期</label><input type="date" id="nrDate" value="'+today()+'"></div>'+
+  '<div class="fld"><label>收货数量（吨）<span class="req">*</span></label><input type="number" id="nrQty" step="0.1" min="0" placeholder="按收货情况填写，需 > 0"></div>'+
+  '<div class="fld"><label>附件</label><div class="static txt-red" onclick="toast(\'演示：上传检斤单/磅单/质检报告\')">＋ 上传凭证（选填，可删）</div></div>'+
+ '</div>'+
+ '<div class="card" style="margin-top:10px"><div class="fold-h"><span>关联提货委托 <span class="tiny muted" style="font-weight:400">（至少勾 1 笔）</span></span></div>'+
+  '<div class="fold-c"><label class="checkline" id="nrOverWrap"><input type="checkbox" id="nrOver" checked onchange="nrOverToggle(this.checked)">仅显示收货数量 &lt; 发货数量</label>'+
+  '<div class="dt-wrap"><table class="dt"><thead><tr><th>选择</th><th>提货单号</th><th>提货日期</th><th>提货/已发/已收</th></tr></thead>'+
+  '<tbody id="nrOverTb">'+
+  '<tr data-s="300" data-r="0"><td><input type="checkbox" checked></td><td>WT2610-0031</td><td class="num" style="white-space:nowrap">2026-10-08</td>'+
+   '<td class="num" style="white-space:nowrap">800 <span class="muted">/</span> 300 <span class="muted">/</span> 0</td></tr>'+
+  '<tr data-s="500" data-r="180"><td><input type="checkbox"></td><td>WT2610-0028</td><td class="num" style="white-space:nowrap">2026-09-26</td>'+
+   '<td class="num" style="white-space:nowrap">500 <span class="muted">/</span> 500 <span class="muted">/</span> 180</td></tr>'+
+  '</tbody></table></div></div></div>'+
+ '<div class="footbar"><button class="btn" onclick="back()">取消</button>'+
+  '<button class="btn primary" onclick="nrSubmit()">提交确认单</button></div></div>'}
+/* 逐条合同行过滤：一行一个品名，一个收货确认不会跨品名 */
+function nrFilter(){var v=$('nrShip').value.trim(),box=$('nrShipList');
+  if(!v){box.style.display='none';return}
+  var rows=[];
+  CONTRACTS.forEach(function(c){c.goods.forEach(function(g,gi){
+    var s=(c.no+' '+g.name+' '+g.spec+' '+g.batch).toLowerCase();
+    if(s.indexOf(v.toLowerCase())>=0)rows.push({c:c,g:g,gi:gi})})});
+  box.style.display='block';
+  box.innerHTML=rows.length?rows.map(function(r){
+    return '<div class="pickrow" onclick="nrPick(\''+r.c.no+'\','+r.gi+')">'+
+      '<span class="pn">'+r.c.no+'</span>'+
+      '<span class="pa">'+esc(r.g.name)+' · '+esc(r.g.spec)+' · '+esc(r.g.batch)+'</span></div>'}).join('')
+    :'<div class="empty tiny">无匹配合同行</div>'}
+function nrPick(no,gi){
+  var c=CONTRACTS.filter(function(x){return x.no===no})[0],g=c&&c.goods[gi];
+  if(!g)return;
+  NR={no:no,gi:gi};
+  $('nrShip').value=no+' / '+g.name;
+  $('nrShipList').style.display='none';
+  var w=$('nrLineWrap'),el=$('nrLine');
+  if(w&&el){w.hidden=false;
+    el.innerHTML=esc(g.name)+'<span class="tiny muted"> · '+esc(g.spec)+' · '+esc(g.batch)+
+      ' · 可提 '+fmt(g.avail)+' 吨</span>'}}
+/* 勾选：只保留「收货数量 < 发货数量」的委托；取消勾选显示全部 */
+function nrOverToggle(on){
+  var tb=$('nrOverTb');if(!tb||!tb.querySelectorAll)return;
+  var rows=tb.querySelectorAll('tr');
+  [].forEach.call(rows,function(tr){
+    var s=tr.getAttribute?tr.getAttribute('data-s'):null;
+    if(s==null)return;
+    var r=tr.getAttribute('data-r');
+    tr.style.display=(!on||Number(r)<Number(s))?'':'none'})}
+function nrSubmit(){
+  if(!NR.no||NR.gi==null){toast('请从列表中选择一条合同行');return}
+  if(!$('nrQty').value||Number($('nrQty').value)<=0){toast('收货数量必填且需大于 0');return}
+  toast('已提交，待象屿确认；已生成收货确认单存证');back()}
+
+/* ================= 系统通知 ================= */
+function vNotice(){
+  var onlyUnread=state.noticeOnly;
+  var list=NOTICES.filter(function(n){return !onlyUnread||isUnread(n)});
+  var h='<div class="pg"><div class="seg">'+
+   '<button class="'+(onlyUnread?'':'on')+'" onclick="noticeTab(false)">全部</button>'+
+   '<button class="'+(onlyUnread?'on':'')+'" onclick="noticeTab(true)">未读</button></div>';
+  if(!list.length)return h+'<div class="empty">暂无未读通知</div></div>';
+  h+='<div class="nt-bar"><span class="tiny muted">共 '+list.length+' 条</span>'+
+   '<button class="nt-all" onclick="noticeReadAll()">全部标为已读</button></div>';
+  var order=[],groups={};
+  list.forEach(function(n){if(!groups[n.d]){groups[n.d]=[];order.push(n.d)}groups[n.d].push(n)});
+  order.forEach(function(d){
+    h+='<div class="nt-date">'+d+'</div><div class="card">'+
+      groups[d].map(function(n){
+        return '<div class="nt" onclick="openNotice(\''+n.t+'\')">'+
+         '<div class="nt-ic"><svg viewBox="0 0 16 16">'+noticeIcon(n.t)+'</svg></div>'+
+         '<div class="nt-body"><div class="nt-t">'+esc(n.t)+(isUnread(n)?'<span class="dot"></span>':'')+'</div>'+
+         '<div class="nt-s">'+esc(n.s)+'</div></div><span class="nt-arw">›</span></div>'}).join('')+'</div>';
+  });
+  return h+'</div>';
+}
+function noticeIcon(t){
+  if(t.indexOf('收货')>=0)return '<path d="M8 1.8 2.5 4v4.2c0 3 2.3 5.2 5.5 6 3.2-.8 5.5-3 5.5-6V4L8 1.8z"/>';
+  if(t.indexOf('发货')>=0)return '<path d="M2.5 5h7v7h-7z"/><path d="M9.5 7h2l2 2v3h-4z"/>';
+  if(t.indexOf('合同')>=0)return '<path d="M4 2h5l3 3v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M9 2v3h3"/>';
+  if(t.indexOf('价格')>=0)return '<path d="M2 2h5l7 7-5 5-7-7z"/><circle cx="5" cy="5" r="1"/>';
+  return '<path d="M8 2a3.5 3.5 0 0 0-3.5 3.5c0 3-1 4-1.5 4.5h10c-.5-.5-1.5-1.5-1.5-4.5A3.5 3.5 0 0 0 8 2z"/><path d="M6.5 12a1.5 1.5 0 0 0 3 0"/>';
+}
+function noticeTab(u){state.noticeOnly=u;render()}
+function openNotice(t){
+  var n=NOTICES.filter(function(x){return x.t===t})[0];if(!n)return;
+  state.read[n.t]=true;
+  if(n.go){go(n.go)}else{render();toast('该通知无关联单据')}
+}
+function noticeReadAll(){NOTICES.forEach(function(n){state.read[n.t]=true});render();toast('已全部标为已读')}
+
+/* ================= 我的 ================= */
+function vMine(){return '<div class="pg">'+
+ '<div class="card card-pad" style="display:flex;align-items:center;gap:12px"><span class="ava" style="width:50px;height:50px;border-radius:50%;background:var(--red);color:#fff;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:600">海</span>'+
+  '<div><div style="font-weight:700;font-size:15px">厦门海嘉粮油食品集团有限公司</div><div class="tiny muted">采购业务 · 张海嘉</div></div></div>'+
+ '<div class="card" style="margin-top:10px">'+
+  [['我的合同',"go(\'contract\')"],['提货委托',"go(\'commission\')"],['收货确认',"go(\'receipt\')"],
+   ['常用提货信息','ncManage()'],['我的资产',"toast(\'演示：我的资产\')"],
+   ['系统通知',"go(\'notice\')"],['用户服务协议',"toast(\'演示：用户服务协议\')"]].map(function(m){
+    return '<div class="mini-item" onclick="'+m[1]+'"><div class="top"><span>'+m[0]+'</span><span class="muted">›</span></div></div>'}).join('')+
+ '</div><div style="padding:16px 2px"><button class="btn block" onclick="stack=[{p:\'login\'}];render()">退出登录</button></div>'+
+ '</div>'}
+
+render();
+$('body').addEventListener('scroll',onListScroll);
+
+/* ================= 全屏（隐藏浏览器地址栏） ================= */
+(function(){
+  var btn=$('fsBtn');
+  var el=document.documentElement;
+  // 是否已处于主屏独立模式（iPhone 加到主屏后自动全屏）
+  var standalone=(window.navigator.standalone===true)||
+    (window.matchMedia&&window.matchMedia('(display-mode:standalone)').matches)||
+    (window.matchMedia&&window.matchMedia('(display-mode:fullscreen)').matches);
+  function isFull(){return !!(document.fullscreenElement||document.webkitFullscreenElement);}
+  function sync(){
+    var on=isFull()||standalone;
+    document.body.classList.toggle('fs-mode',on);
+    btn.title=on?'退出全屏':'全屏';
+    btn.setAttribute('aria-label',on?'退出全屏':'全屏');
+    btn.style.display=standalone?'none':'';  // 主屏模式本就没有地址栏，隐藏按钮
+  }
+  function reqFs(){
+    var p=el.requestFullscreen||el.webkitRequestFullscreen||el.msRequestFullscreen;
+    if(p){p.call(el).catch(function(){});}
+  }
+  function exitFs(){
+    var p=document.exitFullscreen||document.webkitExitFullscreen||document.msExitFullscreen;
+    if(p){p.call(document).catch(function(){});}
+  }
+  btn.addEventListener('click',function(){
+    if(isFull()){exitFs();return;}
+    var p=el.requestFullscreen||el.webkitRequestFullscreen||el.msRequestFullscreen;
+    if(!p){
+      // iOS Safari 不支持网页全屏 API，引导加到主屏
+      toast('iPhone 请点“分享→添加到主屏幕”，从桌面图标打开即全屏');
+      return;
+    }
+    reqFs();
+    // 进入失败（如部分浏览器需用户手势）时给提示
+    setTimeout(function(){if(!isFull()&&!standalone){toast('当前浏览器不支持全屏，请“添加到主屏幕”后打开');}},600);
+  });
+  ['fullscreenchange','webkitfullscreenchange'].forEach(function(ev){document.addEventListener(ev,sync);});
+  sync();
+})();
+
+/* ================= 视口高度实测（杜绝底部露灰/留白） ================= */
+(function(){
+  function applyH(){
+    var vv=window.visualViewport;
+    var h=Math.round(vv?vv.height:window.innerHeight);
+    if(!h||h<100)return;
+    document.documentElement.style.setProperty('--app-h',h+'px');
+  }
+  applyH();
+  window.addEventListener('resize',applyH);
+  window.addEventListener('orientationchange',function(){setTimeout(applyH,120)});
+  document.addEventListener('fullscreenchange',applyH);
+  document.addEventListener('webkitfullscreenchange',applyH);
+  if(window.visualViewport){
+    window.visualViewport.addEventListener('resize',applyH);
+    window.visualViewport.addEventListener('scroll',applyH);
+  }
+  // 地址栏收起/展开的瞬时抖动，多次校正
+  [80,300,600].forEach(function(t){setTimeout(applyH,t)});
+})();
+
+/* ================= 右滑返回手势（自左边缘起手，仿微信小程序） ================= */
+(function(){
+  var phone=document.querySelector('.phone');
+  if(!phone||!('ontouchstart' in window))return;
+  var EDGE=34, sx=0, sy=0, dx=0, tracking=false, active=false;
+  function reset(anim){
+    phone.style.transition=anim?'transform .22s ease':'none';
+    phone.style.transform='';
+    if(anim){setTimeout(function(){phone.style.transition=''},240);}
+  }
+  function onStart(e){
+    if(e.touches.length!==1)return;
+    if(stack.length<=1)return;                 // 根页面不返回
+    if(document.querySelector('.mask'))return; // 弹层打开时忽略
+    var t=e.touches[0];
+    if(t.clientX>EDGE)return;                  // 仅左边缘起手
+    sx=t.clientX; sy=t.clientY; dx=0; tracking=true; active=false;
+    phone.style.transition='none';
+  }
+  function onMove(e){
+    if(!tracking)return;
+    var t=e.touches[0], mx=t.clientX-sx, my=t.clientY-sy;
+    if(!active){
+      if(Math.abs(mx)<8&&Math.abs(my)<8)return;
+      if(Math.abs(my)>Math.abs(mx)){tracking=false;return;} // 纵向手势，放行滚动
+      active=true;
+    }
+    if(mx<0)mx=0;
+    dx=mx;
+    if(e.cancelable)e.preventDefault();
+    phone.style.transform='translateX('+Math.min(dx,window.innerWidth*0.4)+'px)';
+  }
+  function onEnd(){
+    if(!tracking)return;
+    tracking=false;
+    var hit=active&&dx>Math.max(70,window.innerWidth*0.28);
+    if(hit){
+      phone.style.transition='transform .18s ease';
+      phone.style.transform='translateX('+window.innerWidth+'px)';
+      setTimeout(function(){
+        phone.style.transition='none';
+        phone.style.transform='';
+        back();
+      },180);
+    }else{
+      reset(active);
+    }
+    active=false; dx=0;
+  }
+  phone.addEventListener('touchstart',onStart,{passive:true});
+  phone.addEventListener('touchmove',onMove,{passive:false});
+  phone.addEventListener('touchend',onEnd);
+  phone.addEventListener('touchcancel',onEnd);
+})();
+
+/* ================= 浮层下拉（统一替换浏览器原生 select 弹窗） ================= */
+(function(){
+  var pop=null, mask=null, curSel=null, lastTouch=0;
+
+  function closeSel(){
+    if(pop){pop.remove();pop=null;}
+    if(mask){mask.remove();mask=null;}
+    curSel=null;
+  }
+
+  function findSel(t){
+    while(t&&t!==document){
+      if(t.tagName==='SELECT')return t;
+      t=t.parentNode;
+    }
+    return null;
+  }
+
+  function openSel(sel){
+    closeSel();
+    curSel=sel;
+    var opts=[].slice.call(sel.options);
+    if(!opts.length)return;
+    var r=sel.getBoundingClientRect();
+
+    mask=document.createElement('div');
+    mask.className='sel-mask';
+    mask.addEventListener('click',function(e){e.stopPropagation();closeSel();});
+    document.body.appendChild(mask);
+
+    pop=document.createElement('div');
+    pop.className='sel-pop';
+    opts.forEach(function(o,i){
+      var d=document.createElement('div');
+      d.className='opt'+(o.selected?' on':'');
+      d.innerHTML='<span>'+esc(o.text)+'</span>'+(o.selected?'<span class="ck">✓</span>':'');
+      d.addEventListener('click',function(e){
+        e.stopPropagation();
+        sel.selectedIndex=i;
+        var ev;
+        try{ev=new Event('change',{bubbles:true});}catch(_){ev=document.createEvent('HTMLEvents');ev.initEvent('change',true,false);}
+        sel.dispatchEvent(ev);
+        closeSel();
+      });
+      pop.appendChild(d);
+    });
+    document.body.appendChild(pop);
+
+    var vw=window.innerWidth, vh=window.innerHeight;
+    var w=Math.min(Math.max(r.width,190),vw-16);
+    var left=Math.min(Math.max(8,r.left),vw-w-8);
+    pop.style.width=w+'px';
+    pop.style.left=left+'px';
+
+    var ph=pop.offsetHeight;
+    var below=vh-r.bottom-10, above=r.top-10;
+    var top=(ph<=below||below>=above)?(r.bottom+6):Math.max(8,r.top-ph-6);
+    if(top+ph>vh-8)pop.style.maxHeight=Math.max(120,vh-16)+'px';
+    pop.style.top=top+'px';
+  }
+
+  function intercept(e){
+    var s=findSel(e.target);
+    if(!s)return;
+    if(e.type==='mousedown'&&Date.now()-lastTouch<700)return; // 触摸后浏览器补发的 mousedown
+    if(e.type==='touchstart')lastTouch=Date.now();
+    e.preventDefault();
+    e.stopPropagation();
+    if(pop&&curSel===s){closeSel();return;}
+    openSel(s);
+  }
+
+  document.addEventListener('mousedown',intercept,true);
+  document.addEventListener('touchstart',intercept,true);
+  document.addEventListener('click',function(e){
+    if(!findSel(e.target))return;
+    e.preventDefault();
+    e.stopPropagation();
+  },true);
+
+  window.addEventListener('scroll',function(){if(pop)closeSel();},true);
+  window.addEventListener('resize',function(){if(pop)closeSel();});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&pop)closeSel();});
+})();
+</script>
+</body>
+</html>
