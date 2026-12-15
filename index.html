@@ -576,17 +576,19 @@
 
 <script>
 /* ================= 数据（与网页原型同口径的演示数据） ================= */
+/* 合同状态字典（与合同查询下拉口径一致） */
+var CTS={'生效':{c:'red'},'废弃':{c:'gray'},'提货完成':{c:'green'},'关闭':{c:'gray'}};
 var CONTRACTS=[
-  {no:'HT2609-0118',sign:'2026-09-02',supplier:'中粮贸易（上海）有限公司',buyer:'厦门象屿农产有限公司',follow:'陈立群 13701662210',
+  {no:'HT2609-0118',sign:'2026-09-02',supplier:'中粮贸易（上海）有限公司',buyer:'厦门象屿农产有限公司',follow:'陈立群 13701662210',status:'生效',
    goods:[{name:'豆粕 M2609',spec:'粗蛋白≥43%',batch:'B2609-07',pkg:'散装',qty:1800,price:3280,delivered:1200,avail:600,date:'2026-11-30',place:'南通一库'},
           {name:'豆皮',spec:'散装',batch:'B2609-11',pkg:'散装',qty:200,price:2150,delivered:80,avail:120,date:'2026-11-30',place:'南通一库'}]},
-  {no:'HT2609-0121',sign:'2026-09-08',supplier:'北大荒粮食集团',buyer:'厦门象屿农产有限公司',follow:'刘天成 13904511208',
+  {no:'HT2609-0121',sign:'2026-09-08',supplier:'北大荒粮食集团',buyer:'厦门象屿农产有限公司',follow:'刘天成 13904511208',status:'生效',
    goods:[{name:'玉米 25/26',spec:'容重≥690g/L',batch:'C2609-22',pkg:'散装',qty:5000,price:2380,delivered:2600,avail:1200,date:'2026-12-15',place:'黑龙江嫩江库'}]},
-  {no:'HT2610-0009',sign:'2026-09-18',supplier:'中粮贸易（上海）有限公司',buyer:'厦门象屿农产有限公司',follow:'陈立群 13701662210',
+  {no:'HT2610-0009',sign:'2026-09-18',supplier:'中粮贸易（上海）有限公司',buyer:'厦门象屿农产有限公司',follow:'陈立群 13701662210',status:'生效',
    goods:[{name:'玉米 25/26',spec:'容重≥690g/L',batch:'C2610-05',pkg:'散装',qty:3000,price:2410,delivered:900,avail:800,date:'2026-12-10',place:'南通一库'}]},
-  {no:'HT2610-0006',sign:'2026-09-26',supplier:'江苏金湖粮油有限公司',buyer:'厦门象屿农产有限公司',follow:'周凯 13505231776',
+  {no:'HT2610-0006',sign:'2026-09-26',supplier:'江苏金湖粮油有限公司',buyer:'厦门象屿农产有限公司',follow:'周凯 13505231776',status:'生效',
    goods:[{name:'小麦 2026',spec:'容重≥750g/L',batch:'W2609-03',pkg:'集装箱',qty:2000,price:2560,delivered:0,avail:2000,date:'2026-12-31',place:'张家港二库'}]},
-  {no:'HT2608-0092',sign:'2026-08-14',supplier:'中粮贸易（上海）有限公司',buyer:'厦门象屿农产有限公司',follow:'陈立群 13701662210',
+  {no:'HT2608-0092',sign:'2026-08-14',supplier:'中粮贸易（上海）有限公司',buyer:'厦门象屿农产有限公司',follow:'陈立群 13701662210',status:'提货完成',
    goods:[{name:'豆粕 M2609',spec:'粗蛋白≥43%',batch:'B2608-19',pkg:'散装',qty:1500,price:3240,delivered:1500,avail:0,date:'2026-09-30',place:'南通一库'}]}
 ];
 var CM={
@@ -706,7 +708,7 @@ var stack=[{p:'login'}];
 var PAGE_SIZE=4;
 var state={cQuery:{id:'',contract:'',type:'',status:'',recv:'',dateFrom:'',dateTo:''},
   rQuery:{id:'',contract:'',goods:'',pick:'',status:'',from:'',to:''},
-  ctQuery:{no:'',goods:'',supplier:'',from:'',to:'',avail:''},
+  ctQuery:{no:'',goods:'',supplier:'',from:'',to:'',status:''},
   npQuery:{key:'',supplier:'',goods:''},
   cLimit:PAGE_SIZE,rLimit:PAGE_SIZE,ctLimit:PAGE_SIZE,cTotal:0,rTotal:0,ctTotal:0,ctOpen:{},
   keepScroll:false,read:{},noticeOnly:false,toastTimer:0};
@@ -755,7 +757,8 @@ function capsRefresh(){
     if(sel.classList.contains('no-caps'))return;      /* 品名等字段保留原生下拉，不转胶囊 */
     var real=[].filter.call(sel.options,function(o){return o.value!=='';});
     var box=sel.__caps;                            // 胶囊容器引用，避免重复插入
-    if(real.length===0||real.length>3){            // 选项偏多：保持下拉
+    var force=sel.classList.contains('force-caps');
+    if(real.length===0||(real.length>3&&!force)){  // 选项偏多：保持下拉（强制胶囊除外）
       sel.classList.remove('cap-src');
       if(box){if(box.parentNode)box.parentNode.removeChild(box);sel.__caps=null;}
       return;
@@ -1306,7 +1309,7 @@ function vCommissionDetail(id){
   var carMode=d.type==='自提'&&d.loop==='否'&&d.assign==='不指定';
   var dAmt=(d.lines||[]).reduce(function(s,l){return s+(Number(l.q)||0)*(Number(l.p)||0)},0);
   var dMin=(d.infos||[]).map(function(x){return x.d}).filter(Boolean).sort()[0]||'—';
-  var dDateLb=d.type==='配送'?'期望配送日期':(d.type==='转货权'?'期望转货权日期':'预计提货日期');
+  var dDateLb=d.type==='配送'?'期望配送日期':(d.type==='转货权'?'期望转货权日期':'提货日期');
   var dDateVal=carMode?dMin:(d.date||'—');
   var h='<div class="pg"><div class="detail-head"><div class="no row"><span>'+d.id+' <span class="v tiny">v'+d.ver+'</span></span>'+
     '<span class="tag '+st.c+'">'+st.t+'</span></div>'+
@@ -1350,20 +1353,23 @@ function fold(id,title,open,content){return '<section class="card fold'+(open?' 
   '<span>'+title+'</span><span class="caret">▶</span></div><div class="fold-c"'+(open?'':' hidden')+'>'+content+'</div></section>'}
 
 /* ================= 我的合同 ================= */
+/* 合同状态标签：取合同 status，与合同查询下拉口径一致 */
+function ctBadge(c){
+  var t=c.status||'生效',m=CTS[t]||CTS['生效'];
+  return '<span class="st-badge '+m.c+'"><i class="dot"></i>'+t+'</span>';
+}
 function vContract(){
   var q=state.ctQuery;
   var list=CONTRACTS.filter(function(c){
     if(q.no&&c.no.toLowerCase().indexOf(q.no.toLowerCase())<0)return false;
-    if(q.goods&&!c.goods.some(function(g){return g.name===q.goods}))return false;
+    if(q.goods&&!c.goods.some(function(g){return g.name.toLowerCase().indexOf(q.goods.toLowerCase())>=0}))return false;
     if(q.supplier&&c.supplier!==q.supplier)return false;
     if(q.from&&c.sign<q.from)return false;
     if(q.to&&c.sign>q.to)return false;
-    var av0=c.goods.reduce(function(s,g){return s+g.avail},0);
-    if(q.avail==='yes'&&av0<=0)return false;
-    if(q.avail==='no'&&av0>0)return false;
+    if(q.status&&c.status!==q.status)return false;
     return true;
   });
-  var fc=filterCount(q,['goods','supplier','from','to','avail']);
+  var fc=filterCount(q,['goods','supplier','from','to','status']);
   var total=list.length;state.ctTotal=total;
   var shown=list.slice(0,state.ctLimit);
   var h='<div class="pg pg-lock"><div class="sbar">'+
@@ -1378,7 +1384,7 @@ function vContract(){
   var open=!!state.ctOpen[c.no];
   return '<div class="lc">'+
    '<div class="lc-h" onclick="cToggle(\''+c.no+'\')">'+
-    '<div class="row1"><span class="no">'+c.no+'</span></div>'+
+    '<div class="row1"><span class="no">'+c.no+'</span>'+ctBadge(c)+'</div>'+
     '<div class="tiny muted" style="margin-top:6px">'+esc(c.supplier)+' · 签订 '+c.sign+'</div>'+
    '</div>'+
    '<div class="lc-b"><div class="fgrid">'+
@@ -1407,33 +1413,31 @@ function cToggle(no){
   if(bt)bt.innerHTML=(el.hidden?'查看明细':'收起')+'<span class="arw">›</span>'}
 function ctQuery(){var q=state.ctQuery;q.no=$('qtNo').value.trim();state.ctLimit=PAGE_SIZE;render()}
 function openCtFilter(){var q=state.ctQuery;
-  var names=[],sups=[];
+  var sups=[];
   CONTRACTS.forEach(function(c){
     if(sups.indexOf(c.supplier)<0)sups.push(c.supplier);
-    c.goods.forEach(function(g){if(names.indexOf(g.name)<0)names.push(g.name)});
   });
   $('sheetHost').innerHTML='<div class="mask" onclick="closeSheet()"><div class="sheet" onclick="event.stopPropagation()">'+
    '<div class="sh"><b>筛选条件</b><button class="x" onclick="closeSheet()">×</button></div><div class="sb">'+
    '<div class="qsec">合同信息</div><div class="ios-group">'+
-    iosRow('品名','<select id="tfGoods"><option value="">全部</option>'+
-      names.map(function(v){return '<option'+(q.goods===v?' selected':'')+'>'+v+'</option>'}).join('')+'</select>',true)+
+    iosRow('品名','<input type="text" id="tfGoods" placeholder="输入品名关键词" value="'+esc(q.goods||'')+'">')+
     iosRow('供应商','<select id="tfSupplier"><option value="">全部</option>'+
       sups.map(function(v){return '<option'+(q.supplier===v?' selected':'')+'>'+esc(v)+'</option>'}).join('')+'</select>',true)+
    '</div><div class="qsec">签订日期</div><div class="ios-group">'+
     iosRow('开始日期','<input type="date" id="tfFrom" value="'+(q.from||'')+'">')+
     iosRow('结束日期','<input type="date" id="tfTo" value="'+(q.to||'')+'">')+
-   '</div><div class="qsec">可提状态</div><div class="ios-group">'+
-    iosRow('可提状态','<select id="tfAvail"><option value="">全部</option>'+
-      [['yes','有可提余量'],['no','无可提余量']].map(function(v){return '<option value="'+v[0]+'"'+(q.avail===v[0]?' selected':'')+'>'+v[1]+'</option>'}).join('')+'</select>',true)+
+   '</div><div class="qsec">状态</div><div class="ios-group">'+
+    iosRow('状态','<select id="tfStatus"><option value="">全部</option>'+
+      Object.keys(CTS).map(function(v){return '<option value="'+v+'"'+(q.status===v?' selected':'')+'>'+v+'</option>'}).join('')+'</select>',true)+
    '</div><div class="ios-err" id="tfErr">开始日期不能晚于结束日期。</div></div>'+
    '<div class="sf"><button class="btn" onclick="ctFilterReset()">重置</button>'+
    '<button class="btn primary" onclick="ctFilterApply()">确定</button></div></div></div>'}
 function ctFilterApply(){var q=state.ctQuery;
-  q.goods=$('tfGoods').value;q.supplier=$('tfSupplier').value;
-  q.from=$('tfFrom').value;q.to=$('tfTo').value;q.avail=$('tfAvail').value;
+  q.goods=$('tfGoods').value.trim();q.supplier=$('tfSupplier').value;
+  q.from=$('tfFrom').value;q.to=$('tfTo').value;q.status=$('tfStatus').value;
   if(q.from&&q.to&&q.from>q.to){$('tfErr').classList.add('on');return}
   $('tfErr').classList.remove('on');state.ctLimit=PAGE_SIZE;closeSheet();render()}
-function ctFilterReset(){state.ctQuery={no:state.ctQuery.no,goods:'',supplier:'',from:'',to:'',avail:''};
+function ctFilterReset(){state.ctQuery={no:state.ctQuery.no,goods:'',supplier:'',from:'',to:'',status:''};
   state.ctLimit=PAGE_SIZE;render();openCtFilter()}
 
 /* ================= 收货确认列表 ================= */
@@ -1470,12 +1474,10 @@ function vReceiptList(){
     var voided=(r.status==='rejected'||r.status==='returned');
     var ops=r.status==='wait-cust'?[['处理','primary']]:[['—','mute']];
     var pulse=(r.status==='wait-cust')?' pulse':'';
-    var srcCls=(r.source==='门户发起')?'red':'gray';
     return '<div class="lc">'+
       '<div class="lc-h">'+
         '<div class="row1"><span class="no">'+r.id+'</span>'+
           '<span class="st-badge '+RST[r.status].c+pulse+'"><i class="dot"></i>'+RST[r.status].t+'</span></div>'+
-        '<div><span class="tag '+srcCls+'">'+r.source+'</span></div>'+
       '</div>'+
       '<div class="lc-b">'+
         '<div class="fgrid">'+
@@ -1620,11 +1622,12 @@ function vNewCommission(){var q=state.npQuery,fc=filterCount(q,['supplier','good
    '<button class="btn primary" onclick="ncNext()">下一步</button></div></div>'+
  '<div id="nc2"'+(NC.step===2?'':' hidden')+'><div class="form">'+
   (NC.editId?'<div class="badbox" style="margin-bottom:10px">'+(NC.editMode==='chg'?'变更编辑中':'编辑中')+'：正在编辑 '+NC.no+'，修改后请保存。</div>':'')+
+  '<div class="card"><div class="fold-h"><span>基本信息</span></div><div class="fold-c">'+
   '<div class="fld"><label>委托单号</label><div class="static num" id="ncNoLb">'+(NC.no||'—')+'</div></div>'+
   '<div class="fld"><label>采购方</label><div class="static" id="ncSupplier">'+esc(ncContractSupplier())+'（合同带出）</div></div>'+
   '<div class="fld"><label>供货方</label><div class="static" id="ncBuyer">'+esc(ncContractBuyer())+'（合同带出）</div></div>'+
   '<div class="fld"><label>数量/金额</label><div class="static num" id="ncTotal">按明细自动合计 / 数量 × 单价</div></div>'+
-  '<div class="fld"><label>包装方式<span class="req">*</span></label><select id="ncPkg" onchange="ncSync()"><option value="">请选择</option>'+
+  '<div class="fld"><label>包装方式<span class="req">*</span></label><select class="force-caps" id="ncPkg" onchange="ncSync()"><option value="">请选择</option>'+
     ['散装','包装','集装箱','敞顶箱','包粮篷车'].map(function(v){return '<option'+(NC.f.pkg===v?' selected':'')+'>'+v+'</option>'}).join('')+'</select></div>'+
   '<div class="fld"><label>提货类型<span class="req">*</span></label><select id="ncType" onchange="ncSync()"><option value="">请选择</option>'+
     ['自提','配送','转货权'].map(function(v){return '<option'+(NC.f.type===v?' selected':'')+'>'+v+'</option>'}).join('')+'</select></div>'+
@@ -1632,10 +1635,10 @@ function vNewCommission(){var q=state.npQuery,fc=filterCount(q,['supplier','good
     ['不指定','指定联系人','指定车队'].map(function(v){return '<option'+(NC.f.assign===v?' selected':'')+'>'+v+'</option>'}).join('')+'</select></div>'+
   '<div class="fld" id="ncLoopWrap" hidden><label>循环提货<span class="req">*</span></label><select id="ncLoop" onchange="ncSync()"><option value="">请选择</option>'+
     ['否','是'].map(function(v){return '<option'+(NC.f.loop===v?' selected':'')+'>'+v+'</option>'}).join('')+'</select></div>'+
-  '<div class="fld"><label id="ncDateLb">预计提货日期<span class="req">*</span></label><input type="date" id="ncDate" value="'+esc(NC.f.date||'')+'" oninput="NC.f.date=this.value"></div>'+
+  '<div class="fld"><label id="ncDateLb">提货日期<span class="req">*</span></label><input type="date" id="ncDate" value="'+esc(NC.f.date||'')+'" oninput="NC.f.date=this.value"></div>'+
   '<div class="fld" id="ncPlaceWrap" hidden><label>提货地<span class="req">*</span></label><input id="ncPlace" placeholder="输入提货地" value="'+esc(NC.f.place||'')+'" oninput="NC.f.place=this.value"></div>'+
   '<div class="fld"><label>委托备注</label><input id="ncRemark" placeholder="选填" value="'+esc(NC.f.remark||'')+'" oninput="NC.f.remark=this.value"></div>'+
-  '</div>'+
+  '</div></div>'+
   '<div class="card" style="margin-top:10px"><div class="fold-h"><span>商品明细</span><span class="tiny muted" id="ncLineCount"></span></div><div class="fold-c ml-list" id="ncLineList"></div></div>'+
   '<div class="card" style="margin-top:10px" id="ncInfo"><div class="fold-h"><span>提货信息</span>'+
    '<span style="display:flex;gap:6px">'+
@@ -1784,7 +1787,7 @@ function cInfoCols(type,pkg,assign,loop,lineCount,dateInBase){
       cols=cols.concat(veh,person);                /* 车船号 → 挂车号 → 提货人 → 联系方式 → 身份证 */
       cols.push({k:'line',l:'品名',sel:1,req:lineCount>1});
       cols.push({k:'qty',l:'提货数量',req:1,num:1});
-      if(!dateInBase)cols.push({k:'date',l:'预计提货日期',date:1,req:1});
+      if(!dateInBase)cols.push({k:'date',l:'提货日期',date:1,req:1});
     }else{
       cols=cols.concat(veh,person)}
     return cols}
@@ -1824,7 +1827,7 @@ function ncSync(){var t=$('ncType').value,av=$('ncAssign').value,lv=$('ncLoop').
   $('ncLoopWrap').hidden=!showLoop;
   $('ncPlaceWrap').hidden=t!=='自提';
   var byCar=ncPerCar();                        // 车次模式：日期按车次在提货信息维护
-  $('ncDateLb').innerHTML=(t==='转货权'?'期望转货权日期':(t==='配送'?'期望配送日期':'预计提货日期'))+
+  $('ncDateLb').innerHTML=(t==='转货权'?'期望转货权日期':(t==='配送'?'期望配送日期':'提货日期'))+
     (byCar?'':'<span class="req">*</span>');
   $('ncDateLb').title=byCar?'车次提货（自提+不指定+非循环）：日期按车次在提货信息维护，此处自动归集最早一车日期，不可录入':'';
   $('ncDate').readOnly=byCar;
