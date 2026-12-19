@@ -297,20 +297,20 @@
   .task-card{border:0;border-radius:12px;padding:12px;position:relative;min-height:86px;box-sizing:border-box;
     display:flex;flex-direction:column;justify-content:space-between}
   /* 底色：白底 + 右上角淡色径向渐变（采样自定稿截图） */
-  .task-card:nth-child(1){background:radial-gradient(ellipse 100px 60px at 100% 0%,#FBEDEF 0%,#FFFFFF 100%)}
-  .task-card:nth-child(2){background:radial-gradient(ellipse 100px 60px at 100% 0%,#FDF5EB 0%,#FFFFFF 100%)}
-  .task-card:nth-child(3){background:radial-gradient(ellipse 100px 60px at 100% 0%,#EFF4FD 0%,#FFFFFF 100%)}
-  .task-card:nth-child(4){background:radial-gradient(ellipse 100px 60px at 100% 0%,#F4F2FD 0%,#FFFFFF 100%)}
+  .task-card.tc1{background:radial-gradient(ellipse 100px 60px at 100% 0%,#FBEDEF 0%,#FFFFFF 100%)}
+  .task-card.tc2{background:radial-gradient(ellipse 100px 60px at 100% 0%,#FDF5EB 0%,#FFFFFF 100%)}
+  .task-card.tc3{background:radial-gradient(ellipse 100px 60px at 100% 0%,#EFF4FD 0%,#FFFFFF 100%)}
+  .task-card.tc4{background:radial-gradient(ellipse 100px 60px at 100% 0%,#F4F2FD 0%,#FFFFFF 100%)}
   .task-card .tt{font-size:13px;color:var(--ink2);display:flex;align-items:center;gap:6px;text-align:left}
   .task-card .tt::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--red);flex:0 0 6px}
-  .task-card:nth-child(2) .tt::before{background:#F0A020}
-  .task-card:nth-child(3) .tt::before{background:#3D86E0}
-  .task-card:nth-child(4) .tt::before{background:#8B6BE8}
+  .task-card.tc2 .tt::before{background:#F0A020}
+  .task-card.tc3 .tt::before{background:#3D86E0}
+  .task-card.tc4 .tt::before{background:#8B6BE8}
   .task-card .tr{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
   .task-card .tv{font-family:var(--num);font-size:24px;font-weight:700;color:var(--red-deep);line-height:1.1}
-  .task-card:nth-child(2) .tv{color:#E8891B}
-  .task-card:nth-child(3) .tv{color:#2F6FB2}
-  .task-card:nth-child(4) .tv{color:#6B5BD2}
+  .task-card.tc2 .tv{color:#E8891B}
+  .task-card.tc3 .tv{color:#2F6FB2}
+  .task-card.tc4 .tv{color:#6B5BD2}
   .task-card .tv small{font-size:12px;color:var(--ink3);font-weight:400;margin-left:3px}
   .task-card .lk{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;background:#fff;
     border:1px solid var(--red);border-radius:999px;padding:2px 8px;font-size:11px;line-height:1.3;color:var(--red);white-space:nowrap}
@@ -336,6 +336,11 @@
   .mini-item .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
   .mini-item .no{font-family:var(--num);font-size:14px;font-weight:600;color:var(--red-deep)}
   .mini-item .sub{font-size:12px;color:var(--ink3);margin-top:2px;line-height:1.5}
+  /* 角色标签 / 演示账号切换 */
+  .role-tag{display:inline-block;font-size:11px;color:var(--red);background:#FFF0F1;border:1px solid #F7D5D9;border-radius:999px;padding:2px 9px}
+  .acct-item.on{background:#FFF8F8}
+  .acct-item.on .top>span:first-child{font-weight:700;color:var(--red-deep)}
+  .cur-dot{font-size:11px;color:var(--red);background:#FFF0F1;border-radius:999px;padding:1px 8px}
   .asset{display:flex;align-items:center;gap:12px;padding:12px 12px;border-bottom:1px dashed var(--line)}
   .asset:last-child{border-bottom:0}
   .asset .ic{width:32px;height:32px;border-radius:8px;background:var(--red-soft);color:var(--red);display:flex;align-items:center;justify-content:center;font-weight:700;flex:0 0 auto}
@@ -745,7 +750,7 @@ var state={cQuery:{id:'',contract:'',type:'',status:'',recv:'',dateFrom:'',dateT
   ctQuery:{no:'',goods:'',supplier:'',from:'',to:'',status:''},
   npQuery:{key:'',supplier:'',goods:''},
   cLimit:PAGE_SIZE,rLimit:PAGE_SIZE,ctLimit:PAGE_SIZE,cTotal:0,rTotal:0,ctTotal:0,ctOpen:{},
-  keepScroll:false,read:{},noticeOnly:false,toastTimer:0};
+  keepScroll:false,read:{},noticeOnly:false,toastTimer:0,user:'张海嘉'};
 function isUnread(n){return !!n.u&&!state.read[n.t]}
 function filterCount(q,keys){var n=0;keys.forEach(function(k){if(q[k]&&String(q[k]).trim())n++});return n}
 function $(id){return document.getElementById(id)}
@@ -764,7 +769,7 @@ function render(){
   nb.innerHTML=(stack.length>1&&(!isAuth||p==='register'||p==='forgot')?'<button class="back" onclick="back()">‹</button>':'')+
     '<span>'+esc(TITLES[p]||'贸易自助门户')+'</span>'+(isAuth?'':'<span class="caps"><span>•••</span><span>◎</span></span>');
   tb.style.display=isTab?'flex':'none';
-  if(isTab){tb.innerHTML=TABS.map(function(t){var badge=(t.k==='receipt'?'<span class="badge">1</span>':'');
+  if(isTab){tb.innerHTML=TABS.filter(function(t){return can(t.k)}).map(function(t){var badge=(t.k==='receipt'?'<span class="badge">1</span>':'');
     return '<button class="tab'+(t.k===p?' on':'')+'" onclick="tab(\''+t.k+'\')"><svg viewBox="0 0 16 16">'+t.ico+'</svg>'+badge+'<span>'+t.t+'</span></button>'}).join('')}
   var html='';
   if(p==='login')html=vLogin();else if(p==='register')html=vRegister(c.arg.step||1);
@@ -901,6 +906,30 @@ var WX_PHONE='13800008891';   // 演示用已绑定手机号
 /* 账号与绑定手机号（演示数据）：忘记密码时据此校验是否匹配 */
 var ACC_PHONE={'张海嘉':'13800008891','C000128':'13800008891','P000031':'13901586642'};
 function maskPhone(p){return String(p).replace(/^(\d{3})\d{4}(\d{4})$/,'$1****$2')}
+
+/* ===== 账号权限体系（原型演示）：角色 → 权限点 → 首页/卡片/Tab 显隐 =====
+   权限点：home 工作台 / commission 提货委托 / contract 我的合同 / receipt 收货确认
+          stock 我的库存 / invoice 发票查询 / fund 账户余额 / notice 系统通知 / mine 我的 */
+var ROLES={
+  admin:  {name:'平台管理员',perms:['home','commission','contract','receipt','stock','invoice','fund','notice','mine']},
+  full:   {name:'全功能客户',perms:['home','commission','contract','receipt','stock','invoice','fund','notice','mine']},
+  pickup: {name:'仅提货客户',perms:['home','commission','contract','notice','mine']},
+  receive:{name:'仅收货客户',perms:['home','receipt','contract','notice','mine']}
+};
+var ACCOUNTS=[
+  {u:'张海嘉', co:'厦门海嘉粮油食品集团有限公司',biz:'采购业务',phone:'13800008891',role:'full',  ini:'海'},
+  {u:'C000128',co:'中粮贸易（上海）有限公司',    biz:'提货业务',phone:'13800008891',role:'pickup',ini:'中'},
+  {u:'P000031',co:'北大荒粮食集团',              biz:'收货业务',phone:'13901586642',role:'receive',ini:'北'},
+  {u:'admin',  co:'象屿供应链平台',              biz:'平台管理',phone:'13800008891',role:'admin', ini:'管'}
+];
+function curAccount(){var u=state.user;for(var i=0;i<ACCOUNTS.length;i++)if(ACCOUNTS[i].u===u)return ACCOUNTS[i];return ACCOUNTS[0]}
+function can(p){var r=ROLES[curAccount().role];return !!r&&r.perms.indexOf(p)>=0}
+function accountByLogin(u){for(var i=0;i<ACCOUNTS.length;i++)if(ACCOUNTS[i].u===u||ACCOUNTS[i].phone===u)return ACCOUNTS[i];return null}
+function switchAccount(u){
+  state.user=u;var a=curAccount();
+  stack=[{p:'home',arg:{}}];render();
+  toast('已切换：'+a.co+' · '+ROLES[a.role].name);
+}
 function vLogin(){return '<div class="auth lg2">'+
  '<div class="lg2-wrap">'+
   '<div class="lg2-title">象屿云供应链</div>'+
@@ -913,7 +942,7 @@ function vLogin(){return '<div class="auth lg2">'+
    '<div class="lg2-fld"><div class="lg2-lab"><span>图形验证码</span><em>不区分大小写</em></div>'+
     '<div class="lg2-ctl"><input id="lgC" maxlength="4" placeholder="请输入验证码"><button class="lg2-code" onclick="toast(\'演示验证码：任意4位\')">获取验证码</button></div></div>'+
    '<div class="lg2-remember"><label><input type="checkbox" id="lgR" checked>记住帐号</label><label><input type="checkbox" id="lgPw">记住密码</label></div>'+
-   '<div class="lg2-agree"><input type="checkbox" id="lgA"><span>我已阅读并同意<a onclick="toast(\'演示：用户服务协议\')">《象屿云供应链用户服务协议》</a>与<a onclick="toast(\'演示：隐私政策\')">《隐私政策》</a></span></div>'+
+   '<div class="lg2-agree"><input type="checkbox" id="lgA"><span>我已阅读并同意<a onclick="toast(\'演示：用户服务协议\')">《用户服务协议》</a>与<a onclick="toast(\'演示：隐私政策\')">《隐私政策》</a></span></div>'+
    '<button class="lg2-btn" onclick="doLogin()">登 录</button>'+
   '</div>'+
   '<div class="lg2-links"><a onclick="go(\'forgot\',{step:1})">忘记密码</a><a onclick="go(\'register\')">用户注册</a></div>'+
@@ -935,14 +964,15 @@ function doLogin(){
   var isPhone=/^1\d{10}$/.test(u),isNum=/^\d+$/.test(u);
   if(isNum&&!isPhone){toast('手机号格式不正确，请检查后重试');return}
   if(!p){toast('请输入登录密码');return}
-  if(a&&!a.checked){toast('请先阅读并同意《象屿云供应链用户服务协议》');return}
+  if(a&&!a.checked){toast('请先阅读并同意《用户服务协议》');return}
+  var acc=accountByLogin(u);state.user=acc?acc.u:u;
   stack=[{p:'home',arg:{}}];render();
   toast((isPhone?'手机号':'账号')+'登录成功，欢迎回来');
 }
 /* 微信一键登录：模拟 wx.login + getPhoneNumber 授权流程 */
 function wxQuickLogin(){
   var a=$('lgA');
-  if(a&&!a.checked){toast('请先阅读并同意《象屿云供应链用户服务协议》');return}
+  if(a&&!a.checked){toast('请先阅读并同意《用户服务协议》');return}
   $('sheetHost').innerHTML='<div class="mask center" onclick="closeSheet()">'+
    '<div class="wx-auth" onclick="event.stopPropagation()">'+
     '<div class="wx-auth-h">象屿云供应链</div>'+
@@ -959,6 +989,7 @@ function wxAllowLogin(){
   if(b){b.disabled=true;b.textContent='登录中…'}
   setTimeout(function(){
     closeSheet();
+    var acc=accountByLogin(WX_PHONE);state.user=acc?acc.u:'张海嘉';
     stack=[{p:'home',arg:{}}];render();
     toast('微信登录成功，欢迎回来');
   },700);
@@ -1104,52 +1135,30 @@ function vHome(){
  '</div>'+
  '<div class="nbar" onclick="go(\'notice\')">'+
   '<span class="rdot"></span><span class="tag">公告</span><span class="txt">'+esc(latest.s)+'</span><span class="arw">›</span></div>'+
-  '<div class="quick">'+
-    qi('q1','<path d="M2.5 5h7v7h-7z"/><path d="M9.5 7h2l2 2v3h-4z"/><circle cx="4.5" cy="13" r="1.4"/><circle cx="11" cy="13" r="1.4"/>','提货委托','','',"go('commission')")+
-    qi('q2','<path d="M8 1.8 2.5 4v4.2c0 3 2.3 5.2 5.5 6 3.2-.8 5.5-3 5.5-6V4L8 1.8z"/><path d="M5.8 8.1 7.3 9.6l3-3.2"/>','收货确认','','',"go('receipt')")+
-    qi('q3','<path d="M4 2h5l3 3v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M9 2v3h3M5.5 8.5h5M5.5 11h3"/>','我的合同','','',"go('contract')")+
-    qi('q4','<path d="M2 5l6-3 6 3v6l-6 3-6-3z"/><path d="M2 5l6 3 6-3M8 8v6"/>','我的库存','','',"toast('演示：我的库存')")+
-    qi('q5','<path d="M3 2h10v12l-2-1-2 1-2-1-2 1-2-1z"/><path d="M5.5 6h5M5.5 9h5"/>','发票查询','','',"toast('演示：发票查询')")+
-    qi('q6','<circle cx="8" cy="8" r="6"/><path d="M5.5 6h5M5.5 9h5M8 5.2v7"/>','资金账户','','',"toast('演示：资金账户')")+
-  '</div>'+
- '<div class="sec-title">工作台 <span class="upd">今日更新</span></div>'+
- '<div class="task-grid">'+
-  task('执行中合同',CONTRACTS.length,'笔',"go('contract')")+
-  task('待处理提货委托',pendC,'笔',"go('commission')")+
-  task('待确认收货',pendR,'笔',"go('receipt')")+
-  task('未读通知',unread,'条',"go('notice')")+
+ '<div class="task-grid" style="margin-top:16px">'+
+  (can('contract')?task('执行中合同',CONTRACTS.length,'笔',"go('contract')",1):'')+
+  (can('commission')?task('待处理提货委托',pendC,'笔',"go('commission')",2):'')+
+  (can('receipt')?task('待确认收货',pendR,'笔',"go('receipt')",3):'')+
+  (can('notice')?task('未读通知',unread,'条',"go('notice')",4):'')+
  '</div>'+
- '<section class="sec" style="margin-top:14px"><div class="sec-h"><h3 class="bar">提货单</h3><button class="more" onclick="go(\'commission\')">全部提货单 ›</button></div>'+
-  COMMISSIONS.slice(0,1).map(function(d){
-   var pct=Math.min(100,Math.round((d.shipped||0)/(d.qty||1)*100)),l=d.lines[0]||{};
-   var wh=(d.infos&&d.infos[0]&&d.infos[0].pl)||d.place||'—';
-   return '<div class="pick-card" onclick="go(\'cdetail\',{id:\''+d.id+'\'})">'+
-    '<div class="pcTop"><span class="no">'+d.id+'<small>'+esc((d.goods||'').split('、')[0])+'</small></span>'+
-     '<span class="tag '+CM[d.status].c+'">'+CM[d.status].t+'</span></div>'+
-    '<div class="pcSub">'+esc(d.supplier)+' · '+d.date+'</div>'+
-    '<div class="pcShip"><span>已提 <b>'+fmt(d.shipped||0)+'</b> 吨</span><span>'+pct+'%</span></div>'+
-    '<div class="bar"><i style="width:'+pct+'%"></i></div>'+
-    '<div class="pcGrid"><div><span>规格</span><b>'+esc(l.n||'—')+'</b></div>'+
-     '<div><span>仓库</span><b>'+esc(wh)+'</b></div>'+
-     '<div><span>剩余</span><b>'+fmt((d.qty||0)-(d.shipped||0))+' 吨</b></div></div></div>'
-  }).join('')+'</section>'+
- '<section class="sec"><div class="sec-h"><h3>收货确认</h3><button class="more" onclick="go(\'receipt\')">全部确认单 →</button></div><div class="card">'+
-  RECEIPTS.slice(0,3).map(function(r){return '<div class="mini-item" onclick="go(\'rdetail\',{id:\''+r.id+'\'})"><div class="top"><span class="no">'+r.id+'</span>'+
-   '<span class="tag '+RST[r.status].c+'">'+RST[r.status].t+'</span></div><div class="sub">'+esc(r.goods)+' · '+r.time+' · '+
-   (r.status==='rejected'||r.status==='returned'?'—':fmt(r.qty)+' 吨')+'</div></div>'}).join('')+'</div></section>'+
- '<section class="sec"><div class="sec-h"><h3>我的资产</h3><button class="more" onclick="toast(\'演示：资金账户\')">资金账户 →</button></div><div class="card">'+
-  asset('¥','2,258,629.67','可用余额 · 货款账户','厦门象屿农产有限公司')+
-  asset('¥','94,473.80','可用余额 · 银行承兑账户','黑龙江象屿农业物产有限公司')+
-  asset('¥','0.47','可用余额 · 保证金账户','厦门象屿农产有限公司')+'</div></section>'+
- '<section class="sec"><div class="sec-h"><h3>系统通知</h3>'+
+ '<div class="sec-title">常用功能</div>'+
+ '<div class="quick" style="margin-top:0">'+
+    (can('commission')?qi('q1','<path d="M2.5 5h7v7h-7z"/><path d="M9.5 7h2l2 2v3h-4z"/><circle cx="4.5" cy="13" r="1.4"/><circle cx="11" cy="13" r="1.4"/>','提货委托','','',"go('commission')"):'')+
+    (can('receipt')?qi('q2','<path d="M8 1.8 2.5 4v4.2c0 3 2.3 5.2 5.5 6 3.2-.8 5.5-3 5.5-6V4L8 1.8z"/><path d="M5.8 8.1 7.3 9.6l3-3.2"/>','收货确认','','',"go('receipt')"):'')+
+    (can('contract')?qi('q3','<path d="M4 2h5l3 3v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M9 2v3h3M5.5 8.5h5M5.5 11h3"/>','我的合同','','',"go('contract')"):'')+
+    (can('stock')?qi('q4','<path d="M2 5l6-3 6 3v6l-6 3-6-3z"/><path d="M2 5l6 3 6-3M8 8v6"/>','我的库存','','',"toast('演示：我的库存')"):'')+
+    (can('invoice')?qi('q5','<path d="M3 2h10v12l-2-1-2 1-2-1-2 1-2-1z"/><path d="M5.5 6h5M5.5 9h5"/>','发票查询','','',"toast('演示：发票查询')"):'')+
+    (can('fund')?qi('q6','<circle cx="8" cy="8" r="6"/><path d="M5.5 6h5M5.5 9h5M8 5.2v7"/>','账户余额','','',"toast('演示：账户余额')"):'')+
+  '</div>'+
+     (can('notice')?'<section class="sec" style="margin-top:14px"><div class="sec-h"><h3>系统通知</h3>'+
   '<button class="more" onclick="go(\'notice\')">全部通知'+(unread?'<span class="nt-num">'+unread+'</span>':'')+' →</button></div><div class="card">'+
   NOTICES.map(function(n){return '<div class="notice"><div class="t">'+esc(n.t)+(isUnread(n)?'<span class="unread">未读</span>':'')+'</div>'+
-   '<div class="s">'+esc(n.s)+'</div><div class="d">'+n.d+'</div></div>'}).join('')+'</div></section>'+
+   '<div class="s">'+esc(n.s)+'</div><div class="d">'+n.d+'</div></div>'}).join('')+'</div></section>':'')+
  '<button class="fab" onclick="toast(\'演示：在线客服\')"><svg viewBox="0 0 16 16"><path d="M2 6.5a6 6 0 0 1 12 0v3a2 2 0 0 1-2 2h-1v-3h3"/><path d="M2 9.5h3v3H4a2 2 0 0 1-2-2z"/><path d="M11.5 11.5a4.5 4.5 0 0 1-7 0"/></svg></button>'+
  '</div>'}
 function qi(cls,ic,nm,ct,unit,on){return '<div class="qi '+cls+'" onclick="'+on+'"><div class="ic"><svg viewBox="0 0 16 16">'+ic+'</svg></div>'+
   '<div class="nm">'+nm+'</div>'+(ct?'<div class="ct">'+ct+' '+unit+'</div>':'')+'</div>'}
-function task(tt,tv,unit,on){return '<div class="task-card" onclick="'+on+'"><div class="tt">'+tt+'</div>'+
+function task(tt,tv,unit,on,i){return '<div class="task-card tc'+(i||1)+'" onclick="'+on+'"><div class="tt">'+tt+'</div>'+
   '<div class="tr"><div class="tv">'+tv+'<small>'+unit+'</small></div><span class="lk">立即查看</span></div></div>'}
 function asset(ic,val,lb,co){return '<div class="asset"><span class="ic">'+ic+'</span><div style="flex:1;min-width:0">'+
   '<div class="val">'+val+'<small>'+lb+'</small></div><div class="ln">供货方：'+esc(co)+'</div></div></div>'}
@@ -2392,15 +2401,24 @@ function openNotice(t){
 function noticeReadAll(){NOTICES.forEach(function(n){state.read[n.t]=true});render();toast('已全部标为已读')}
 
 /* ================= 我的 ================= */
-function vMine(){return '<div class="pg">'+
- '<div class="card card-pad" style="display:flex;align-items:center;gap:12px"><span class="ava" style="width:50px;height:50px;border-radius:50%;background:var(--red);color:#fff;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:600">海</span>'+
-  '<div><div style="font-weight:700;font-size:15px">厦门海嘉粮油食品集团有限公司</div><div class="tiny muted">采购业务 · 张海嘉</div></div></div>'+
+function vMine(){var a=curAccount(),r=ROLES[a.role];
+ return '<div class="pg">'+
+ '<div class="card card-pad" style="display:flex;align-items:center;gap:12px"><span class="ava" style="width:50px;height:50px;border-radius:50%;background:var(--red);color:#fff;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:600">'+a.ini+'</span>'+
+  '<div><div style="font-weight:700;font-size:15px">'+esc(a.co)+'</div><div class="tiny muted">'+esc(a.biz)+' · '+esc(a.u)+'</div>'+
+   '<div style="margin-top:4px"><span class="role-tag">'+r.name+'</span></div></div></div>'+
  '<div class="card" style="margin-top:10px">'+
-  [['我的合同',"go(\'contract\')"],['提货委托',"go(\'commission\')"],['收货确认',"go(\'receipt\')"],
-   ['常用提货信息','ncManage()'],['我的资产',"toast(\'演示：我的资产\')"],
-   ['系统通知',"go(\'notice\')"],['用户服务协议',"toast(\'演示：用户服务协议\')"]].map(function(m){
+  [['我的合同',"go(\'contract\')",'contract'],['提货委托',"go(\'commission\')",'commission'],['收货确认',"go(\'receipt\')",'receipt'],
+   ['常用提货信息','ncManage()','commission'],['我的资产',"toast(\'演示：我的资产\')",'fund'],
+   ['系统通知',"go(\'notice\')",'notice'],['用户服务协议',"toast(\'演示：用户服务协议\')",'']].filter(function(m){return !m[2]||can(m[2])}).map(function(m){
     return '<div class="mini-item" onclick="'+m[1]+'"><div class="top"><span>'+m[0]+'</span><span class="muted">›</span></div></div>'}).join('')+
- '</div><div style="padding:16px 2px"><button class="btn block" onclick="stack=[{p:\'login\'}];render()">退出登录</button></div>'+
+ '</div>'+
+ '<div class="sec-title" style="margin-top:16px">演示账号切换 <span class="upd">不同角色可见不同卡片</span></div>'+
+ '<div class="card">'+ACCOUNTS.map(function(x){
+   var on=x.u===state.user;
+   return '<div class="mini-item acct-item'+(on?' on':'')+'" onclick="switchAccount(\''+x.u+'\')"><div class="top">'+
+    '<span>'+esc(x.co)+' <span class="tiny muted">· '+esc(x.biz)+'</span></span>'+(on?'<span class="cur-dot">当前</span>':'<span class="muted">›</span>')+
+    '</div><div class="sub tiny muted">账号 '+esc(x.u)+' · 权限：'+ROLES[x.role].name+'</div></div>'}).join('')+'</div>'+
+ '<div style="padding:16px 2px"><button class="btn block" onclick="stack=[{p:\'login\'}];render()">退出登录</button></div>'+
  '</div>'}
 
 render();
